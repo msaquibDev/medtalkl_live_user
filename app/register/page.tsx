@@ -1,3 +1,3 @@
-import { AuthPage } from "@/components/MemberPortal";
+import { UserAuthPage } from "@/components/UserAuthPage";
 
-export default function RegisterPage() { return <AuthPage mode="register"/>; }
+export default function RegisterPage() { return <UserAuthPage mode="register"/>; }

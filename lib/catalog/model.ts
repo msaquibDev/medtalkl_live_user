@@ -32,12 +32,16 @@ export type FacultyVideo = {
   amount: string;
 };
 export type Member = {
+  id?: string;
   name: string;
   email: string;
   phoneCode: string;
   mobile: string;
   institute: string;
   speciality: string;
+  specialityId?: string;
+  profileImage?: string | null;
+  role?: "user" | "admin";
 };
 
 export const initialVideos: FacultyVideo[] = [

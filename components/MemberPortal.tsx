@@ -9,7 +9,6 @@ import {
   ArrowRight,
   BookOpen,
   CalendarDays,
-  Check,
   Clock3,
   MapPin,
   Play,
@@ -26,6 +25,7 @@ import type {
 } from "@/lib/catalog/model";
 import { promotionalConferences } from "@/lib/promotionalConferences";
 import { FormDropdown } from "@/components/FormDropdown";
+import { saveAccessToken, userApi } from "@/lib/user-auth";
 import { SiteLayout } from "@/components/MemberSiteLayout";
 import {
   ConferenceCard,
@@ -1706,38 +1706,21 @@ export function ProfilePage() {
   const { member } = useMemberGuard();
   const { specialities } = useCatalog();
   const router = useRouter();
-  const [saved, setSaved] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const [busy, setBusy] = useState(false);
   if (!member) return <div className="member-loading" />;
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const next = {
-      name: String(data.get("name")),
-      email: member!.email,
-      phoneCode: String(data.get("phoneCode")),
-      mobile: String(data.get("mobile")),
-      institute: String(data.get("institute")),
-      speciality: String(data.get("speciality")),
-    };
-    sessionStorage.setItem(MEMBER_KEY, JSON.stringify(next));
-    window.dispatchEvent(new Event("medtalk:member-updated"));
-    let members: (Member & { password: string })[] = [];
+  async function logout(allDevices = false) {
+    setBusy(true); setProfileError("");
     try {
-      members = JSON.parse(
-        localStorage.getItem(MEMBERS_KEY) || "[]",
-      ) as (Member & { password: string })[];
-    } catch {
-      /* Use an empty local profile list. */
+      await userApi(allDevices ? "/auth/logout-all" : "/auth/logout", { method: "POST" }, true);
+    } catch (cause) {
+      setProfileError(cause instanceof Error ? cause.message : "Could not log out.");
+    } finally {
+      saveAccessToken(null);
+      sessionStorage.removeItem(MEMBER_KEY);
+      router.replace("/login");
+      setBusy(false);
     }
-    localStorage.setItem(
-      MEMBERS_KEY,
-      JSON.stringify(
-        members.map((item) =>
-          item.email === next.email ? { ...item, ...next } : item,
-        ),
-      ),
-    );
-    setSaved(true);
   }
   return (
     <MemberPageFrame
@@ -1745,10 +1728,10 @@ export function ProfilePage() {
       intro="Keep your details and speciality up to date."
       active="profile"
     >
-      <form className="profile-form" onSubmit={save}>
+      <form className="profile-form">
         <label>
           Full Name*
-          <input name="name" defaultValue={member.name} required />
+          <input name="name" defaultValue={member.name} required readOnly />
         </label>
         <label>
           Email ID
@@ -1760,6 +1743,7 @@ export function ProfilePage() {
             <FormDropdown
               name="phoneCode"
               defaultValue={member.phoneCode}
+              disabled
               options={["+91", "+1", "+44", "+971"].map((value) => ({
                 value,
                 label: value,
@@ -1768,12 +1752,12 @@ export function ProfilePage() {
           </label>
           <label>
             Mobile Number
-            <input name="mobile" defaultValue={member.mobile} required />
+            <input name="mobile" defaultValue={member.mobile} required readOnly />
           </label>
         </div>
         <label>
           Hospital / Medical College / Institute Name*
-          <input name="institute" defaultValue={member.institute} required />
+          <input name="institute" defaultValue={member.institute} required readOnly />
         </label>
         <label>
           Speciality*
@@ -1781,6 +1765,7 @@ export function ProfilePage() {
             name="speciality"
             defaultValue={member.speciality}
             required
+            disabled
             options={Array.from(
               new Set([
                 member.speciality,
@@ -1789,25 +1774,16 @@ export function ProfilePage() {
             ).map((value) => ({ value, label: value }))}
           />
         </label>
-        {saved && (
-          <p className="success-note">
-            <Check />
-            Profile saved.
-          </p>
-        )}
-        <button className="button button-primary">
-          Save profile <ArrowRight size={15} />
-        </button>
+        {profileError && <p className="form-error">{profileError}</p>}
+        <p className="empty-note">Profile changes and profile photos are unavailable because the published API contract restricts profile updates to admins and does not document profile image routes.</p>
         <button
           type="button"
           className="logout-button"
-          onClick={() => {
-            sessionStorage.removeItem(MEMBER_KEY);
-            router.push("/");
-          }}
+          onClick={() => void logout(false)} disabled={busy}
         >
           Log out
         </button>
+        <button type="button" className="logout-button" onClick={() => void logout(true)} disabled={busy}>Log out all devices</button>
       </form>
     </MemberPageFrame>
   );

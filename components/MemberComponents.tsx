@@ -15,16 +15,9 @@ import {
   Video,
 } from "lucide-react";
 import type { Conference, Faculty, FacultyVideo, Member } from "@/lib/catalog/model";
+import { currentUser, memberFromUser } from "@/lib/user-auth";
 
 const MEMBER_SESSION_KEY = "meditalk-member";
-
-function currentMember(): Member | null {
-  try {
-    return JSON.parse(sessionStorage.getItem(MEMBER_SESSION_KEY) || "null") as Member | null;
-  } catch {
-    return null;
-  }
-}
 
 export function useMemberGuard() {
   const router = useRouter();
@@ -32,10 +25,21 @@ export function useMemberGuard() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const current = currentMember();
-    setMember(current);
-    setReady(true);
-    if (!current) router.replace("/login");
+    let active = true;
+    currentUser().then((user) => {
+      if (!active) return;
+      const current = memberFromUser(user);
+      sessionStorage.setItem(MEMBER_SESSION_KEY, JSON.stringify(current));
+      setMember(current);
+      setReady(true);
+    }).catch(() => {
+      if (!active) return;
+      sessionStorage.removeItem(MEMBER_SESSION_KEY);
+      setMember(null);
+      setReady(true);
+      router.replace("/login");
+    });
+    return () => { active = false; };
   }, [router]);
 
   return { member, ready };

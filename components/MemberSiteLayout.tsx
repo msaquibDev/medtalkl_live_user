@@ -112,7 +112,7 @@ export function MemberHeader({
   );
 }
 
-export function MemberFooter() {
+export function MemberFooter({ signedIn = false }: { signedIn?: boolean }) {
   return (
     <footer className="site-footer">
       <div className="footer-inner">
@@ -122,7 +122,14 @@ export function MemberFooter() {
         <nav>
           <Link href="/#about">About Us</Link>
           <Link href="/#contact">Contact Us</Link>
-          <Link href="/login">Login</Link>
+          {signedIn ? (
+            <>
+              <Link href="/member/dashboard">My Dashboard</Link>
+              <Link href="/member/profile">My Profile</Link>
+            </>
+          ) : (
+            <Link href="/login">Login</Link>
+          )}
         </nav>
         <p>
           © 2026 HealthcareTalk.Live by SaaScraft Studio (India) Pvt. Ltd. All
@@ -146,7 +153,7 @@ export function SiteLayout({
     <div className="member-site">
       <MemberHeader signedIn={signedIn} member={member} />
       {children}
-      <MemberFooter />
+      <MemberFooter signedIn={signedIn} />
     </div>
   );
 }
