@@ -11,7 +11,9 @@ const MEMBER_SESSION_KEY = "meditalk-member";
 
 function readMember(): Member | null {
   try {
-    return JSON.parse(sessionStorage.getItem(MEMBER_SESSION_KEY) || "null") as Member | null;
+    return JSON.parse(
+      sessionStorage.getItem(MEMBER_SESSION_KEY) || "null",
+    ) as Member | null;
   } catch {
     return null;
   }
@@ -63,11 +65,23 @@ export function MemberHeader({
               aria-label="Member navigation"
               className={`member-nav ${open ? "is-open" : ""}`}
             >
-              <Link href="/member/dashboard" onClick={closeMenu}>Home</Link>
-              <Link href="/member/conferences?status=Live" onClick={closeMenu}>Conferences</Link>
-              <Link href="/member/faculty" onClick={closeMenu}>Faculty</Link>
-              <Link href="/member/learning" onClick={closeMenu}>My Learning</Link>
-              <Link href="/member/profile" className="member-chip" onClick={closeMenu}>
+              <Link href="/member/dashboard" onClick={closeMenu}>
+                Home
+              </Link>
+              <Link href="/member/conferences?status=Live" onClick={closeMenu}>
+                Conferences
+              </Link>
+              <Link href="/member/faculty" onClick={closeMenu}>
+                Faculty
+              </Link>
+              <Link href="/member/learning" onClick={closeMenu}>
+                My Learning
+              </Link>
+              <Link
+                href="/member/profile"
+                className="member-chip"
+                onClick={closeMenu}
+              >
                 <span>
                   {(member?.name || "Doctor")
                     .split(" ")
@@ -78,12 +92,16 @@ export function MemberHeader({
                 </span>
                 {member?.name?.split(" ")[0] || "My Profile"}
               </Link>
-              <button className="member-logout" onClick={logout}>Log Out</button>
+              <button className="member-logout" onClick={logout}>
+                Log Out
+              </button>
             </nav>
           </>
         ) : (
           <div className="header-actions">
-            <Link className="login-link" href="/login">Login</Link>
+            <Link className="login-link" href="/login">
+              Login
+            </Link>
             <Link className="button button-primary" href="/register">
               Register <ArrowRight size={15} />
             </Link>
@@ -140,7 +158,8 @@ export function MemberAppLayout({ children }: { children: ReactNode }) {
     const syncMember = () => setMember(readMember());
     syncMember();
     window.addEventListener("medtalk:member-updated", syncMember);
-    return () => window.removeEventListener("medtalk:member-updated", syncMember);
+    return () =>
+      window.removeEventListener("medtalk:member-updated", syncMember);
   }, []);
 
   return (
