@@ -14,7 +14,7 @@ import {
   Stethoscope,
   Video,
 } from "lucide-react";
-import type { Conference, Faculty, FacultyVideo, Member } from "@/lib/catalog/model";
+import type { ConferenceCardItem, Faculty, FacultyVideo, Member } from "@/lib/catalog/model";
 import { currentUser, memberFromUser } from "@/lib/user-auth";
 
 const MEMBER_SESSION_KEY = "meditalk-member";
@@ -83,7 +83,7 @@ export function ConferenceCard({
   action = "register",
   purchased = false,
 }: {
-  conference: Conference;
+  conference: ConferenceCardItem;
   action?: "register" | "dashboard" | "view";
   purchased?: boolean;
 }) {
@@ -139,7 +139,7 @@ export function ConferenceCard({
         </div>
         <a
           className={`button conference-cta ${action === "view" ? "button-outline" : "button-primary"}`}
-          href={action === "register" ? "/register" : action === "dashboard" && conference.type === "Paid" && !purchased ? `/member/checkout/conference/${conference.id}` : `/member/conferences/${conference.id}`}
+          href={action === "register" ? "/register" : action === "dashboard" && conference.type === "Paid" && !purchased ? `/member/checkout/conference/${conference.id}` : `/member/conferences/${conference.apiId || conference.id}`}
         >
           {buttonText}
           {conference.status === "Live" && action === "dashboard" ? <Play size={14} fill="currentColor" /> : <ArrowRight size={15} />}

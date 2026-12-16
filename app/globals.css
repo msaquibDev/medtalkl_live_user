@@ -3208,6 +3208,10 @@ tbody td strong {
 .conference-state.recorded {
   color: #516c7d;
 }
+.conference-state.past,
+.conference-state.unknown {
+  color: #516c7d;
+}
 .conference-card-body {
   padding: 15px 15px 14px;
 }

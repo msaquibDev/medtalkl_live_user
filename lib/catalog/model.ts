@@ -9,10 +9,12 @@ export type Conference = {
   accessLink?: string;
   speciality?: string;
   amount: string;
-  type: "Paid" | "Free";
-  status: "Upcoming" | "Live" | "Recorded";
+  type: "Paid" | "Free" | "Restricted";
+  status: "Upcoming" | "Live" | "Past" | "Recorded" | "Unknown";
   attendees: number;
+  details?: string;
 };
+export type ConferenceCardItem = Omit<Conference, "id"> & { id: string | number; apiId?: string };
 export type Faculty = {
   id: number;
   name: string;

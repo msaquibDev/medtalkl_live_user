@@ -34,6 +34,7 @@ import {
   useMemberGuard,
   VideoCard,
 } from "@/components/MemberComponents";
+import { ConferenceHighlights } from "@/components/PublicConferencePages";
 
 const MEMBER_KEY = "meditalk-member";
 const MEMBERS_KEY = "meditalk-members";
@@ -401,45 +402,7 @@ function videoFaculty(video: FacultyVideo, faculty: Faculty[]): Faculty {
 }
 
 export function PublicHome() {
-  const { conferences, faculty, videos } = useCatalog();
-  const live = padConferences(
-    conferences.filter((item) => item.status === "Live"),
-    "Live",
-    [
-      "Live Urology Case Forum",
-      "Advances in Endourology",
-      "Robotic Surgery Exchange",
-      "Uro-Oncology Tumor Board",
-    ],
-  );
-  const recorded = conferences
-    .filter((item) => item.status === "Recorded")
-    .slice(0, 4);
-  while (recorded.length < 4) {
-    const index = recorded.length;
-    recorded.push({
-      id: -400 - index,
-      name: [
-        "Urology Update: Expert Sessions",
-        "Advances in Uro-Oncology",
-        "Endourology Masterclass",
-        "Clinical Practice Review",
-      ][index],
-      start: `Sep ${20 + index}, 2026 | 10:00 AM`,
-      venue: index % 2 ? "Online | Meditalk Live" : "AIG Hospitals, Hyderabad",
-      banner: "/conference-placeholder.svg",
-      speciality: [
-        "Uro-Oncology",
-        "Endourology",
-        "General Urology",
-        "Andrology",
-      ][index],
-      amount: index % 2 ? "Free" : "INR 499",
-      type: index % 2 ? "Free" : "Paid",
-      status: "Recorded",
-      attendees: 0,
-    });
-  }
+  const { faculty, videos } = useCatalog();
   const featuredVideos = [...videos.slice(0, 4)];
   while (featuredVideos.length < 4) {
     const index = featuredVideos.length;
@@ -488,33 +451,7 @@ export function PublicHome() {
             <h1>Medtalk.live</h1>
           </div>
         </section> */}
-        <section className="content-section" id="live">
-          <div className="section-wrap">
-            <SectionHeading
-              kicker="HAPPENING NOW"
-              title="Live conferences"
-              href="/login"
-            />
-            <div className="conference-grid">
-              {live.map((item) => (
-                <ConferenceCard key={item.id} conference={item} />
-              ))}
-            </div>
-          </div>
-        </section>
-        <section className="content-section section-tinted" id="upcoming">
-          <div className="section-wrap">
-            <SectionHeading
-              kicker="SAVE YOUR SEAT"
-              title="Upcoming conferences"
-            />
-            <div className="conference-grid">
-              {promotionalConferences.map((conference) => (
-                <PromotionalConferenceCard key={conference.slug} conference={conference} />
-              ))}
-            </div>
-          </div>
-        </section>
+        <ConferenceHighlights variant="home" />
         <section className="content-section">
           <div className="section-wrap">
             <SectionHeading
@@ -542,20 +479,7 @@ export function PublicHome() {
             </div>
           </div>
         </section>
-        <section className="content-section section-tinted">
-          <div className="section-wrap">
-            <SectionHeading
-              // kicker="WATCH WHENEVER YOU’RE READY"
-              title="Recorded conferences"
-              href="/login"
-            />
-            <div className="conference-grid">
-              {recorded.map((item) => (
-                <ConferenceCard key={item.id} conference={item} action="view" />
-              ))}
-            </div>
-          </div>
-        </section>
+        
         {/* <section className="join-banner" id="about">
           <div>
             <span className="eyebrow">YOUR NEXT CHAPTER STARTS HERE</span>
@@ -575,25 +499,6 @@ export function PublicHome() {
         </section> */}
       </main>
     </SiteLayout>
-  );
-}
-
-function PromotionalConferenceCard({ conference }: { conference: (typeof promotionalConferences)[number] }) {
-  return (
-    <article className={`conference-card promo-card ${conference.theme}`}>
-      <Link className="promo-card-art" href={`/conferences/${conference.slug}`} aria-label={`View ${conference.name}`}>
-        <Image className="promo-card-poster" src={conference.image} alt={`${conference.name} poster`} fill sizes="(max-width: 700px) 92vw, 360px" unoptimized />
-      </Link>
-      <div className="conference-card-body">
-        <div className="conference-title-row"><h3>{conference.name}</h3></div>
-        <p className="info-line"><CalendarDays />{conference.dates}</p>
-        <p className="info-line"><Clock3 />10:00 AM</p>
-        <p className="info-line promo-venue-line"><MapPin /><span title={conference.venue}>{conference.venue}</span></p>
-        <span className="agenda-link is-disabled" aria-disabled="true"><ArrowDownToLine />Download Agenda</span>
-        <div className="card-tags"><span>{conference.category}</span><span>{conference.type}</span></div>
-        <Link className="button button-primary conference-cta" href={`/conferences/${conference.slug}`}>Register <ArrowRight size={15} /></Link>
-      </div>
-    </article>
   );
 }
 
@@ -868,7 +773,6 @@ export function MemberDashboard() {
   const { member } = useMemberGuard();
   const purchased = usePurchasedLearning(member?.email);
   if (!member) return <div className="member-loading" />;
-  const relevant = featuredConferences(conferences);
   const featuredVideos = featuredFacultyVideos(videos, faculty);
   const learningConferences = allLearningConferences(conferences).filter(
     (item) => purchased.conferenceIds.includes(item.id),
@@ -892,9 +796,9 @@ export function MemberDashboard() {
       tone: "upcoming-shortcut",
     },
     {
-      href: "/member/conferences?status=Recorded",
-      title: "Recorded Conferences",
-      description: "Watch conference recordings",
+      href: "/member/conferences?status=Past",
+      title: "Past Conferences",
+      description: "Review completed conferences",
       icon: Play,
       tone: "recorded-shortcut",
     },
@@ -934,26 +838,7 @@ export function MemberDashboard() {
           </Link>
         ))}
       </div>
-      <section className="member-section">
-        <SectionHeading
-          kicker="CURATED FOR YOU"
-          title="Live & upcoming conferences"
-          href="/member/conferences?status=Upcoming"
-        />
-        <div className="conference-grid">
-          {relevant.slice(0, 4).map((item) => (
-            <ConferenceCard
-              key={item.id}
-              conference={item}
-              action="dashboard"
-              purchased={purchased.conferenceIds.includes(item.id)}
-            />
-          ))}
-        </div>
-        {relevant.length === 0 && (
-          <div className="empty-note">No conferences are listed yet.</div>
-        )}
-      </section>
+      <ConferenceHighlights variant="dashboard" />
       <section className="member-section">
         <SectionHeading
           kicker="LEARN FROM EXPERTS"

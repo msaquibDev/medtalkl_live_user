@@ -1,5 +1,5 @@
-import { ConferenceDetail } from "@/components/MemberPortal";
+import { PublicConferenceDetail } from "@/components/PublicConferencePages";
 
 export default function ConferenceDetailPage() {
-  return <ConferenceDetail />;
+  return <PublicConferenceDetail />;
 }
