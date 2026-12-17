@@ -8,7 +8,15 @@ import { ArrowRight } from "lucide-react";
 import { FormDropdown } from "@/components/FormDropdown";
 import { CountryCodeField } from "@/components/CountryCodeField";
 import { SiteLayout } from "@/components/MemberSiteLayout";
-import { currentUser, memberFromUser, saveAccessToken, tokenFrom, userApi, userFrom, type AuthResult } from "@/lib/user-auth";
+import {
+  currentUser,
+  memberFromUser,
+  saveAccessToken,
+  tokenFrom,
+  userApi,
+  userFrom,
+  type AuthResult,
+} from "@/lib/user-auth";
 
 export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
@@ -16,70 +24,292 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [specialityOptions, setSpecialityOptions] = useState<{ value: string; label: string }[]>([]);
+  const [specialityOptions, setSpecialityOptions] = useState<
+    { value: string; label: string }[]
+  >([]);
 
   useEffect(() => {
-    userApi<{ data?: { _id?: string; specialityName?: string }[] }>("/specialities")
+    userApi<{ data?: { _id?: string; specialityName?: string }[] }>(
+      "/specialities",
+    )
       .then(({ data }) => {
-        if (Array.isArray(data)) setSpecialityOptions(data.flatMap((item) => item._id && item.specialityName ? [{ value: item._id, label: item.specialityName }] : []));
+        if (Array.isArray(data))
+          setSpecialityOptions(
+            data.flatMap((item) =>
+              item._id && item.specialityName
+                ? [{ value: item._id, label: item.specialityName }]
+                : [],
+            ),
+          );
       })
-      .catch(() => { setSpecialityOptions([]); setError("Could not load the registration specialities. Please try again later."); });
+      .catch(() => {
+        setSpecialityOptions([]);
+        setError(
+          "Could not load the registration specialities. Please try again later.",
+        );
+      });
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(""); setBusy(true);
+    event.preventDefault();
+    setError("");
+    setBusy(true);
     const data = new FormData(event.currentTarget);
-    const email = String(data.get("email") || "").trim().toLowerCase();
+    const email = String(data.get("email") || "")
+      .trim()
+      .toLowerCase();
     const mobile = String(data.get("mobile") || "").replace(/\D/g, "");
     try {
       if (!sent) {
         if (mode === "register") {
-          const registration = await userApi<AuthResult>("/auth/user/register", { method: "POST", body: JSON.stringify({ fullName: String(data.get("fullName")).trim(), email, mobile, affiliation: String(data.get("affiliation")).trim(), specialityId: String(data.get("specialityId")) }) });
-          if (registration.success === false) throw new Error(registration.message || "Registration failed.");
-          const response = await userApi<AuthResult>("/auth/user/login/email/send-otp", { method: "POST", body: JSON.stringify({ email }) });
-          if (response.success === false) throw new Error(response.message || "Could not send OTP.");
+          const registration = await userApi<AuthResult>(
+            "/auth/user/register",
+            {
+              method: "POST",
+              body: JSON.stringify({
+                fullName: String(data.get("fullName")).trim(),
+                email,
+                mobile,
+                affiliation: String(data.get("affiliation")).trim(),
+                specialityId: String(data.get("specialityId")),
+              }),
+            },
+          );
+          if (registration.success === false)
+            throw new Error(registration.message || "Registration failed.");
+          const response = await userApi<AuthResult>(
+            "/auth/user/login/email/send-otp",
+            { method: "POST", body: JSON.stringify({ email }) },
+          );
+          if (response.success === false)
+            throw new Error(response.message || "Could not send OTP.");
           setTarget(email);
         } else {
-          const response = await userApi<AuthResult>("/auth/user/login/email/send-otp", { method: "POST", body: JSON.stringify({ email }) });
-          if (response.success === false) throw new Error(response.message || "Could not send OTP.");
+          const response = await userApi<AuthResult>(
+            "/auth/user/login/email/send-otp",
+            { method: "POST", body: JSON.stringify({ email }) },
+          );
+          if (response.success === false)
+            throw new Error(response.message || "Could not send OTP.");
           setTarget(email);
         }
         setSent(true);
       } else {
         const otp = String(data.get("otp") || "").trim();
         if (!/^\d{6}$/.test(otp)) throw new Error("Enter the six-digit OTP.");
-        const response = await userApi<AuthResult>("/auth/user/login/email/verify-otp", { method: "POST", body: JSON.stringify({ email: target, otp }) });
-        if (response.success === false) throw new Error(response.message || "OTP verification failed.");
+        const response = await userApi<AuthResult>(
+          "/auth/user/login/email/verify-otp",
+          { method: "POST", body: JSON.stringify({ email: target, otp }) },
+        );
+        if (response.success === false)
+          throw new Error(response.message || "OTP verification failed.");
         saveAccessToken(tokenFrom(response));
-        const user = userFrom(response) || await currentUser();
-        if (!user) throw new Error("Login response did not include a current user.");
-        if (user.role !== "user") throw new Error("This account cannot access the User Side.");
-        sessionStorage.setItem("meditalk-member", JSON.stringify(memberFromUser(user)));
+        const user = userFrom(response) || (await currentUser());
+        if (!user)
+          throw new Error("Login response did not include a current user.");
+        if (user.role !== "user")
+          throw new Error("This account cannot access the User Side.");
+        sessionStorage.setItem(
+          "meditalk-member",
+          JSON.stringify(memberFromUser(user)),
+        );
         const next = new URLSearchParams(window.location.search).get("next");
         router.push(next?.startsWith("/") ? next : "/member/dashboard");
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Something went wrong. Please try again.");
-    } finally { setBusy(false); }
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Something went wrong. Please try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
-  return <SiteLayout><main className="auth-page"><form className="auth-form" onSubmit={submit}>
-    <div className="auth-form-heading"><Image src="/Medtalk-Logo.png" alt="Meditalk" width={220} height={80} priority style={{ display: "block", objectFit: "contain", margin: "0 auto" }} /><h2>{mode === "login" ? "Sign in to your account" : "Join the community"}</h2></div>
-    {!sent && mode === "register" && <>
-      <label>Full Name*<input name="fullName" autoComplete="name" placeholder="Dr. Ananya Sharma" required /></label>
-      <label>Email ID*<input name="email" type="email" autoComplete="email" placeholder="you@hospital.com" required /></label>
-      <div className="form-pair">
-        <label>Country code*<CountryCodeField name="phoneCode" defaultValue="+91" /></label>
-        <label>Mobile Number*<input name="mobile" type="tel" autoComplete="tel-national" placeholder="9876543210" required /></label>
-      </div>
-      <label>Hospital / Medical College / Institute Name*<input name="affiliation" required /></label>
-      <label>Speciality*<FormDropdown name="specialityId" placeholder="Select Your Speciality" required options={specialityOptions} /></label>
-    </>}
-    {!sent && mode === "login" && <label>Email ID*<input name="email" type="email" autoComplete="email" placeholder="you@hospital.com" required /></label>}
-    {sent && <><p className="otp-notice">A one-time code has been sent to {target}.</p><label>One-time password (OTP)*<input name="otp" inputMode="numeric" autoComplete="one-time-code" placeholder="Enter 6-digit OTP" maxLength={6} pattern="[0-9]{6}" required /></label><button className="text-button" type="button" disabled={busy} onClick={async () => { setError(""); setBusy(true); try { const result = await userApi<AuthResult>("/auth/user/login/email/send-otp", { method: "POST", body: JSON.stringify({ email: target }) }); if (result.success === false) throw new Error(result.message || "Could not resend OTP."); } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not resend OTP."); } finally { setBusy(false); } }}>Resend OTP</button></>}
-    {!sent && mode === "register" && <label className="terms-check"><input type="checkbox" required /><span>I confirm that my information is correct and accept the <Link href="#terms">Terms of Service</Link>.</span></label>}
-    {error && <p className="form-error">{error}</p>}
-    <button className="button button-primary auth-submit" disabled={busy}>{busy ? "Please wait…" : sent ? "Verify OTP" : mode === "register" ? "Create account & send OTP" : "Send OTP"}<ArrowRight size={16} /></button>
-    <p className="auth-switch">{sent ? <button type="button" className="text-button" onClick={() => { setSent(false); setTarget(""); }}>Start over</button> : mode === "login" ? <>New to Medtalk Live? <Link href="/register">Create an account</Link></> : <>Already have an account? <Link href="/login">Sign in</Link></>}</p>
-  </form></main></SiteLayout>;
+  return (
+    <SiteLayout>
+      <main className="auth-page">
+        <form className="auth-form" onSubmit={submit}>
+          <div className="auth-form-heading">
+            <Image
+              src="/Medtalk-Logo.png"
+              alt="Meditalk"
+              width={220}
+              height={80}
+              priority
+              style={{
+                display: "block",
+                objectFit: "contain",
+                margin: "0 auto",
+              }}
+            />
+            <h2>
+              {mode === "login"
+                ? "Sign in to your account"
+                : "Join the community"}
+            </h2>
+          </div>
+          {!sent && mode === "register" && (
+            <>
+              <label>
+                Full Name*
+                <input
+                  name="fullName"
+                  autoComplete="name"
+                  placeholder="Enter your full name"
+                  required
+                />
+              </label>
+              <label>
+                Email ID*
+                <input
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@hospital.com"
+                  required
+                />
+              </label>
+              <div className="form-pair">
+                <label>
+                  Country code*
+                  <CountryCodeField name="phoneCode" defaultValue="+91" />
+                </label>
+                <label>
+                  Mobile Number*
+                  <input
+                    name="mobile"
+                    type="tel"
+                    autoComplete="tel-national"
+                    placeholder="0123456789"
+                    required
+                  />
+                </label>
+              </div>
+              <label>
+                Hospital / Medical College / Institute Name*
+                <input name="affiliation" required />
+              </label>
+              <label>
+                Speciality*
+                <FormDropdown
+                  name="specialityId"
+                  placeholder="Select Your Speciality"
+                  required
+                  options={specialityOptions}
+                />
+              </label>
+            </>
+          )}
+          {!sent && mode === "login" && (
+            <label>
+              Email ID*
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@hospital.com"
+                required
+              />
+            </label>
+          )}
+          {sent && (
+            <>
+              <p className="otp-notice">
+                A one-time code has been sent to {target}.
+              </p>
+              <label>
+                One-time password (OTP)*
+                <input
+                  name="otp"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder="Enter 6-digit OTP"
+                  maxLength={6}
+                  pattern="[0-9]{6}"
+                  required
+                />
+              </label>
+              <button
+                className="text-button"
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setError("");
+                  setBusy(true);
+                  try {
+                    const result = await userApi<AuthResult>(
+                      "/auth/user/login/email/send-otp",
+                      {
+                        method: "POST",
+                        body: JSON.stringify({ email: target }),
+                      },
+                    );
+                    if (result.success === false)
+                      throw new Error(
+                        result.message || "Could not resend OTP.",
+                      );
+                  } catch (cause) {
+                    setError(
+                      cause instanceof Error
+                        ? cause.message
+                        : "Could not resend OTP.",
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                Resend OTP
+              </button>
+            </>
+          )}
+          {!sent && mode === "register" && (
+            <label className="terms-check">
+              <input type="checkbox" required />
+              <span>
+                I confirm that my information is correct and accept the{" "}
+                <Link href="#terms">Terms of Service</Link>.
+              </span>
+            </label>
+          )}
+          {error && <p className="form-error">{error}</p>}
+          <button className="button button-primary auth-submit" disabled={busy}>
+            {busy
+              ? "Please wait…"
+              : sent
+                ? "Verify OTP"
+                : mode === "register"
+                  ? "Create account & send OTP"
+                  : "Send OTP"}
+            <ArrowRight size={16} />
+          </button>
+          <p className="auth-switch">
+            {sent ? (
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  setSent(false);
+                  setTarget("");
+                }}
+              >
+                Start over
+              </button>
+            ) : mode === "login" ? (
+              <>
+                New to Medtalk Live?{" "}
+                <Link href="/register">Create an account</Link>
+              </>
+            ) : (
+              <>
+                Already have an account? <Link href="/login">Sign in</Link>
+              </>
+            )}
+          </p>
+        </form>
+      </main>
+    </SiteLayout>
+  );
 }
