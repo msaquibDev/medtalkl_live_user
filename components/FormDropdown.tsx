@@ -29,7 +29,11 @@ export function FormDropdown({
 }) {
   const [value, setValue] = useState(defaultValue);
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const selected = options.find((option) => option.value === value);
+  const filteredOptions = options.filter((option) =>
+    `${option.label} ${option.value}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+  );
 
   return (
     <>
@@ -50,7 +54,7 @@ export function FormDropdown({
           </option>
         ))}
       </select>
-      <Popover open={open} onOpenChange={setOpen} modal={false}>
+      <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setQuery(""); }} modal={false}>
         <PopoverTrigger asChild>
           <button
             type="button"
@@ -70,8 +74,17 @@ export function FormDropdown({
           sideOffset={4}
           className="member-select-menu"
         >
+          <input
+            className="member-select-search"
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => event.stopPropagation()}
+            placeholder="Search specialities"
+            aria-label="Search specialities"
+          />
           <div role="listbox" aria-label={name}>
-            {options.map((option) => (
+            {filteredOptions.map((option) => (
               <button
                 key={option.value}
                 type="button"
@@ -82,6 +95,7 @@ export function FormDropdown({
                   setValue(option.value);
                   onValueChange?.(option.value);
                   setOpen(false);
+                  setQuery("");
                 }}
               >
                 {option.label}
@@ -90,6 +104,7 @@ export function FormDropdown({
                 )}
               </button>
             ))}
+            {filteredOptions.length === 0 && <p className="member-select-no-results">No matching specialities.</p>}
           </div>
         </PopoverContent>
       </Popover>

@@ -15,17 +15,24 @@ import {
   Video,
 } from "lucide-react";
 import type { ConferenceCardItem, Faculty, FacultyVideo, Member } from "@/lib/catalog/model";
-import { currentUser, memberFromUser } from "@/lib/user-auth";
+import { currentUser, getAccessToken, memberFromUser } from "@/lib/user-auth";
 
 const MEMBER_SESSION_KEY = "meditalk-member";
 
-export function useMemberGuard() {
+export function useMemberSession(requireAuth = true) {
   const router = useRouter();
   const [member, setMember] = useState<Member | null>(null);
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(() => !requireAuth && !getAccessToken());
 
   useEffect(() => {
     let active = true;
+    if (!getAccessToken()) {
+      if (requireAuth) {
+        const next = `${window.location.pathname}${window.location.search}`;
+        router.replace(`/login?next=${encodeURIComponent(next)}`);
+      }
+      return () => { active = false; };
+    }
     currentUser().then((user) => {
       if (!active) return;
       const current = memberFromUser(user);
@@ -37,12 +44,44 @@ export function useMemberGuard() {
       sessionStorage.removeItem(MEMBER_SESSION_KEY);
       setMember(null);
       setReady(true);
-      router.replace("/login");
+      if (requireAuth) {
+        const next = `${window.location.pathname}${window.location.search}`;
+        router.replace(`/login?next=${encodeURIComponent(next)}`);
+      }
     });
     return () => { active = false; };
-  }, [router]);
+  }, [requireAuth, router]);
 
   return { member, ready, setMember };
+}
+
+export function useMemberGuard() {
+  return useMemberSession(true);
+}
+
+export function PublicMemberPageFrame({
+  children,
+  title,
+  intro,
+  active = "",
+}: {
+  children: ReactNode;
+  title?: string;
+  intro?: string;
+  active?: string;
+}) {
+  return (
+    <main className="member-page">
+      <div className="member-welcome">
+        <div>
+          <span className="eyebrow">{active ? active.toUpperCase() : "EXPLORE MEDITALK"}</span>
+          {title && <h1>{title}<span className="welcome-mark">.</span></h1>}
+          {intro && <p>{intro}</p>}
+        </div>
+      </div>
+      {children}
+    </main>
+  );
 }
 
 export function MemberPageFrame({
@@ -117,9 +156,6 @@ export function ConferenceCard({
       <div className="conference-card-body">
         <div className="conference-title-row">
           <h3>{conference.name}</h3>
-          <span className={`price-tag ${conference.type.toLowerCase()}`}>
-            {conference.type}
-          </span>
         </div>
         <p className="info-line"><CalendarDays />{date}{conference.end ? ` – ${conference.end.split("|")[0].trim()}` : ""}</p>
         <p className="info-line"><Clock3 />{time || "Time to be announced"}</p>

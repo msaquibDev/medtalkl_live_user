@@ -36,8 +36,10 @@ import { SiteLayout } from "@/components/MemberSiteLayout";
 import {
   ConferenceCard,
   MemberPageFrame,
+  PublicMemberPageFrame,
   SectionHeading,
   useMemberGuard,
+  useMemberSession,
   VideoCard,
 } from "@/components/MemberComponents";
 import { ConferenceHighlights } from "@/components/PublicConferencePages";
@@ -124,7 +126,7 @@ export function FacultyVideoDetail() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { faculty, videos } = useCatalog();
-  const { member } = useMemberGuard();
+  const { member } = useMemberSession(false);
   const video = featuredFacultyVideos(videos, faculty).find(
     (item) => item.id === Number(id),
   );
@@ -140,7 +142,7 @@ export function FacultyVideoDetail() {
   );
 
   return (
-    <MemberPageFrame
+    <PublicMemberPageFrame
       title={video?.title || "Faculty Video"}
       intro={
         speaker
@@ -227,7 +229,7 @@ export function FacultyVideoDetail() {
       ) : (
         <div className="empty-note">This video could not be found.</div>
       )}
-    </MemberPageFrame>
+    </PublicMemberPageFrame>
   );
 }
 
@@ -334,7 +336,8 @@ const DUMMY_HALL_SESSIONS: {
     type: "Presentation",
     time: "01:00 PM – 01:30 PM",
     length: "30 min",
-    videoUrl: "https://usi-video.s3.eu-west-3.amazonaws.com/usicon2026/Hall%20B/Day1/ROBOTIC%20SURGERY%20-%20MIZZO/2026-01-29%2014-05-03.mp4",
+    videoUrl:
+      "https://usi-video.s3.eu-west-3.amazonaws.com/usicon2026/Hall%20B/Day1/ROBOTIC%20SURGERY%20-%20MIZZO/2026-01-29%2014-05-03.mp4",
   },
   {
     id: "hall-b-day-1",
@@ -485,7 +488,7 @@ export function PublicHome() {
             </div>
           </div>
         </section>
-        
+
         {/* <section className="join-banner" id="about">
           <div>
             <span className="eyebrow">YOUR NEXT CHAPTER STARTS HERE</span>
@@ -511,9 +514,22 @@ export function PublicHome() {
 export function PromotionalConferencePage() {
   const params = useParams<{ slug: string }>();
   const router = useRouter();
-  const conference = promotionalConferences.find((item) => item.slug === params.slug);
+  const conference = promotionalConferences.find(
+    (item) => item.slug === params.slug,
+  );
   if (!conference) {
-    return <SiteLayout><main className="promo-detail-page"><div className="promo-not-found"><h1>Conference not found</h1><Link className="button button-primary" href="/">Back to home</Link></div></main></SiteLayout>;
+    return (
+      <SiteLayout>
+        <main className="promo-detail-page">
+          <div className="promo-not-found">
+            <h1>Conference not found</h1>
+            <Link className="button button-primary" href="/">
+              Back to home
+            </Link>
+          </div>
+        </main>
+      </SiteLayout>
+    );
   }
   const agendaText = [
     conference.name,
@@ -523,9 +539,18 @@ export function PromotionalConferencePage() {
   return (
     <SiteLayout>
       <main className="promo-detail-page">
-        <Link href="/#upcoming" className="promo-back-link">← Upcoming conferences</Link>
+        <Link href="/#upcoming" className="promo-back-link">
+          Upcoming conferences
+        </Link>
         <section className="promo-detail-hero">
-          <Image src="/common-internal.png" alt={`${conference.name} conference information`} fill priority sizes="(max-width: 900px) 100vw, 1180px" unoptimized />
+          <Image
+            src="/common-internal.png"
+            alt={`${conference.name} conference information`}
+            fill
+            priority
+            sizes="(max-width: 900px) 100vw, 1180px"
+            unoptimized
+          />
         </section>
         <section className="promo-detail-content">
           <div>
@@ -534,25 +559,51 @@ export function PromotionalConferencePage() {
             <p>{conference.subtitle}</p>
             <div className="promo-detail-tags">
               <span>{conference.category}</span>
-              <span className={`price-tag ${conference.type.toLowerCase()}`}>{conference.type}</span>
+              <span className={`price-tag ${conference.type.toLowerCase()}`}>
+                {conference.type}
+              </span>
             </div>
             <h3>Conference schedule</h3>
-            <ul className="promo-schedule">{conference.schedule.map((item) => <li key={item}><CalendarDays />{item}</li>)}</ul>
+            <ul className="promo-schedule">
+              {conference.schedule.map((item) => (
+                <li key={item}>
+                  <CalendarDays />
+                  {item}
+                </li>
+              ))}
+            </ul>
             <div className="promo-agenda-action">
-              <a className="button button-primary" href={`data:text/plain;charset=utf-8,${encodeURIComponent(agendaText)}`} download={`${conference.slug}-agenda.txt`}>
+              <a
+                className="button button-primary"
+                href={`data:text/plain;charset=utf-8,${encodeURIComponent(agendaText)}`}
+                download={`${conference.slug}-agenda.txt`}
+              >
                 <ArrowDownToLine size={16} /> Download Agenda
               </a>
             </div>
             <h3>Venue</h3>
-            <p className="promo-venue"><MapPin />{conference.venue}</p>
+            <p className="promo-venue">
+              <MapPin />
+              {conference.venue}
+            </p>
           </div>
           <aside className="promo-join-card">
             <span className="eyebrow">BE PART OF IT</span>
             <h2>Join the conversation.</h2>
-            <p>Create your Meditalk Live account to continue with conference registration.</p>
+            <p>
+              Create your Meditalk Live account to continue with conference
+              registration.
+            </p>
             <strong className="promo-amount">₹ 999</strong>
-            <button className="button button-primary promo-join-button" onClick={() => router.push("/register")}>Join now <ArrowRight size={19} /></button>
-            <span className="promo-join-note">Registration details will be shared during sign-up.</span>
+            <button
+              className="button button-primary promo-join-button"
+              onClick={() => router.push("/register")}
+            >
+              Join now <ArrowRight size={19} />
+            </button>
+            <span className="promo-join-note">
+              Registration details will be shared during sign-up.
+            </span>
           </aside>
         </section>
       </main>
@@ -583,18 +634,25 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
       let profile: Member;
       if (mode === "register") {
         if (members.some((item) => item.email === email)) {
-          setError("An account with this email already exists. Please sign in.");
+          setError(
+            "An account with this email already exists. Please sign in.",
+          );
           return;
         }
         profile = {
-          name: String(data.get("name")), email,
-          phoneCode: String(data.get("phoneCode")), mobile: String(data.get("mobile")),
-          institute: String(data.get("institute")), speciality: String(data.get("speciality")),
+          name: String(data.get("name")),
+          email,
+          phoneCode: String(data.get("phoneCode")),
+          mobile: String(data.get("mobile")),
+          institute: String(data.get("institute")),
+          speciality: String(data.get("speciality")),
         };
       } else {
         const existing = members.find((item) => item.email === email);
         if (!existing) {
-          setError("We couldn’t find an account with that email. Please register first.");
+          setError(
+            "We couldn’t find an account with that email. Please register first.",
+          );
           return;
         }
         const { password: _password, ...savedProfile } = existing;
@@ -610,13 +668,20 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
     }
     if (mode === "register") {
       try {
-        members = JSON.parse(localStorage.getItem(MEMBERS_KEY) || "[]") as (Member & { password?: string })[];
-      } catch { members = []; }
+        members = JSON.parse(
+          localStorage.getItem(MEMBERS_KEY) || "[]",
+        ) as (Member & { password?: string })[];
+      } catch {
+        members = [];
+      }
       if (members.some((item) => item.email === pendingMember.email)) {
         setError("An account with this email already exists. Please sign in.");
         return;
       }
-      localStorage.setItem(MEMBERS_KEY, JSON.stringify([...members, pendingMember]));
+      localStorage.setItem(
+        MEMBERS_KEY,
+        JSON.stringify([...members, pendingMember]),
+      );
     }
     sessionStorage.setItem(MEMBER_KEY, JSON.stringify(pendingMember));
     const next = new URLSearchParams(window.location.search).get("next");
@@ -742,9 +807,21 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
           )}
           {otpSent && (
             <>
-              <p className="otp-notice">A one-time code has been sent to {pendingMember?.email} and {pendingMember?.phoneCode} {pendingMember?.mobile}. For this demo, enter <strong>123456</strong>.</p>
-              <label>One-time password (OTP)*
-                <input name="otp" inputMode="numeric" autoComplete="one-time-code" placeholder="Enter 6-digit OTP" maxLength={6} required />
+              <p className="otp-notice">
+                A one-time code has been sent to {pendingMember?.email} and{" "}
+                {pendingMember?.phoneCode} {pendingMember?.mobile}. For this
+                demo, enter <strong>123456</strong>.
+              </p>
+              <label>
+                One-time password (OTP)*
+                <input
+                  name="otp"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder="Enter 6-digit OTP"
+                  maxLength={6}
+                  required
+                />
               </label>
             </>
           )}
@@ -763,10 +840,28 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             <ArrowRight size={16} />
           </button>
           <p className="auth-switch">
-            {otpSent ? "Wrong details?" : mode === "login"
-              ? "New to Medtalk Live?"
-              : "Already have an account?"}{" "}
-            {otpSent ? <button type="button" className="text-button" onClick={() => { setOtpSent(false); setPendingMember(null); setError(""); }}>Start over</button> : <Link href={mode === "login" ? "/register" : "/login"}>{mode === "login" ? "Create an account" : "Sign in"}</Link>}
+            {otpSent
+              ? "Wrong details?"
+              : mode === "login"
+                ? "New to Medtalk Live?"
+                : "Already have an account?"}{" "}
+            {otpSent ? (
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  setOtpSent(false);
+                  setPendingMember(null);
+                  setError("");
+                }}
+              >
+                Start over
+              </button>
+            ) : (
+              <Link href={mode === "login" ? "/register" : "/login"}>
+                {mode === "login" ? "Create an account" : "Sign in"}
+              </Link>
+            )}
           </p>
         </form>
       </main>
@@ -1103,7 +1198,8 @@ export function ConferenceDetail() {
                   </div>
                   <div className="conference-session-body">
                     <span className="eyebrow">
-                      {session.type || `${conference.status.toUpperCase()} SESSION`}
+                      {session.type ||
+                        `${conference.status.toUpperCase()} SESSION`}
                     </span>
                     <h3>{session.title}</h3>
                     <p>{session.time || `${session.hall} | ${session.day}`}</p>
@@ -1162,15 +1258,18 @@ export function ConferenceSessionDetail() {
   );
   const playableLink = Boolean(
     session?.videoUrl ||
-    conference?.accessLink &&
-    conference.accessLink !== "#" &&
-    !conference.accessLink.includes("video.meditalk.in/"),
+    (conference?.accessLink &&
+      conference.accessLink !== "#" &&
+      !conference.accessLink.includes("video.meditalk.in/")),
   );
   const agendaText = conference
     ? [
         conference.name,
         conference.start,
-        ...DUMMY_HALL_SESSIONS.map((item) => `${item.hall} | ${item.day}${item.time ? ` | ${item.time}` : ""} | ${item.title} (${item.length})`),
+        ...DUMMY_HALL_SESSIONS.map(
+          (item) =>
+            `${item.hall} | ${item.day}${item.time ? ` | ${item.time}` : ""} | ${item.title} (${item.length})`,
+        ),
         `Venue: ${conference.venue}`,
       ].join("\n")
     : "";
@@ -1255,17 +1354,28 @@ export function ConferenceSessionDetail() {
               </span>
             </div>
             {session.type && <p>{session.type}</p>}
-            {session.time && <p><Clock3 /> {session.time}</p>}
+            {session.time && (
+              <p>
+                <Clock3 /> {session.time}
+              </p>
+            )}
             <div className="session-action-buttons">
               <a
                 className="button button-outline"
-                href={conference.agenda || `data:text/plain;charset=utf-8,${encodeURIComponent(agendaText)}`}
+                href={
+                  conference.agenda ||
+                  `data:text/plain;charset=utf-8,${encodeURIComponent(agendaText)}`
+                }
                 download={`${conference.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-agenda.txt`}
               >
                 <ArrowDownToLine size={16} /> Download Agenda
               </a>
-              <button className="button button-outline" type="button">Ask a Question</button>
-              <button className="button button-outline" type="button">Translate via AI</button>
+              <button className="button button-outline" type="button">
+                Ask a Question
+              </button>
+              <button className="button button-outline" type="button">
+                Translate via AI
+              </button>
             </div>
             <p>
               {conference.name} | {conference.venue}
@@ -1304,7 +1414,7 @@ export function FacultyDirectory() {
     [faculty, query],
   );
   return (
-    <MemberPageFrame
+    <PublicMemberPageFrame
       title="Meet the faculty"
       intro="Learn from specialists sharing experience from the front line."
       active="faculty"
@@ -1331,19 +1441,19 @@ export function FacultyDirectory() {
       {results.length === 0 && (
         <div className="empty-note">No faculty match that search.</div>
       )}
-    </MemberPageFrame>
+    </PublicMemberPageFrame>
   );
 }
 
 export function FacultyDetail() {
   const { id } = useParams<{ id: string }>();
   const { faculty, videos } = useCatalog();
-  const { member } = useMemberGuard();
+  const { member } = useMemberSession(false);
   const purchased = usePurchasedLearning(member?.email);
   const person = faculty.find((item) => item.id === Number(id));
   const list = videos.filter((video) => video.facultyId === Number(id));
   return (
-    <MemberPageFrame
+    <PublicMemberPageFrame
       title={person?.name || "Faculty profile"}
       intro={
         person
@@ -1396,17 +1506,17 @@ export function FacultyDetail() {
           </section>
         </>
       )}
-    </MemberPageFrame>
+    </PublicMemberPageFrame>
   );
 }
 
 export function FacultyVideosPage() {
   const { faculty, videos } = useCatalog();
-  const { member } = useMemberGuard();
+  const { member } = useMemberSession(false);
   const purchased = usePurchasedLearning(member?.email);
   const catalogVideos = featuredFacultyVideos(videos, faculty);
   return (
-    <MemberPageFrame
+    <PublicMemberPageFrame
       title="Faculty Videos"
       intro="Watch free sessions or unlock paid videos from our expert faculty."
       active="learning"
@@ -1424,7 +1534,7 @@ export function FacultyVideosPage() {
           ))}
         </div>
       </section>
-    </MemberPageFrame>
+    </PublicMemberPageFrame>
   );
 }
 
@@ -1608,7 +1718,9 @@ export function ProfilePage() {
 
   useEffect(() => {
     let active = true;
-    userApi<{ data?: { _id?: string; specialityName?: string }[] }>("/specialities")
+    userApi<{ data?: { _id?: string; specialityName?: string }[] }>(
+      "/specialities",
+    )
       .then((result) => {
         if (!active || !Array.isArray(result.data)) return;
         setSpecialityOptions(
@@ -1620,7 +1732,9 @@ export function ProfilePage() {
         );
       })
       .catch(() => undefined);
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -1651,17 +1765,32 @@ export function ProfilePage() {
       specialityId: String(formData.get("specialityId") || ""),
     };
     try {
-      const result = await userApi<AuthResult>("/auth/profile", {
-        method: "PATCH",
-        body: JSON.stringify(body),
-      }, true);
-      if (result.success === false) throw new Error(result.message || "Could not update your profile.");
+      const result = await userApi<AuthResult>(
+        "/auth/profile",
+        {
+          method: "PATCH",
+          body: JSON.stringify(body),
+        },
+        true,
+      );
+      if (result.success === false)
+        throw new Error(result.message || "Could not update your profile.");
       const updatedUser = userFrom(result);
-      if (!updatedUser) throw new Error("The profile response did not include updated user details.");
-      saveMember({ ...memberFromUser(updatedUser), profileImage: profileMember.profileImage });
+      if (!updatedUser)
+        throw new Error(
+          "The profile response did not include updated user details.",
+        );
+      saveMember({
+        ...memberFromUser(updatedUser),
+        profileImage: profileMember.profileImage,
+      });
       setProfileSuccess(result.message || "Profile updated successfully.");
     } catch (cause) {
-      setProfileError(cause instanceof Error ? cause.message : "Could not update your profile.");
+      setProfileError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not update your profile.",
+      );
     } finally {
       setBusy(false);
     }
@@ -1675,57 +1804,96 @@ export function ProfilePage() {
     const formData = new FormData();
     formData.set("profileImage", selectedImage);
     try {
-      const result = await userApi<AuthResult>("/auth/profile-image", {
-        method: "PUT",
-        body: formData,
-      }, true);
-      if (result.success === false) throw new Error(result.message || "Could not upload your profile image.");
-      const data = result.data && typeof result.data === "object"
-        ? result.data as Record<string, unknown>
-        : {};
+      const result = await userApi<AuthResult>(
+        "/auth/profile-image",
+        {
+          method: "PUT",
+          body: formData,
+        },
+        true,
+      );
+      if (result.success === false)
+        throw new Error(
+          result.message || "Could not upload your profile image.",
+        );
+      const data =
+        result.data && typeof result.data === "object"
+          ? (result.data as Record<string, unknown>)
+          : {};
       if (typeof data.profileImage !== "string") {
-        throw new Error("The upload response did not include the profile image URL.");
+        throw new Error(
+          "The upload response did not include the profile image URL.",
+        );
       }
       saveMember({ ...profileMember, profileImage: data.profileImage });
       setSelectedImage(null);
       setImagePreview("");
       if (imageInputRef.current) imageInputRef.current.value = "";
-      setProfileSuccess(result.message || "Profile image updated successfully.");
+      setProfileSuccess(
+        result.message || "Profile image updated successfully.",
+      );
     } catch (cause) {
-      setProfileError(cause instanceof Error ? cause.message : "Could not upload your profile image.");
+      setProfileError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not upload your profile image.",
+      );
     } finally {
       setBusy(false);
     }
   }
 
   async function deleteProfileImage() {
-    if (!profileMember || !profileMember.profileImage || !window.confirm("Remove your profile image?")) return;
+    if (
+      !profileMember ||
+      !profileMember.profileImage ||
+      !window.confirm("Remove your profile image?")
+    )
+      return;
     setBusy(true);
     setProfileError("");
     setProfileSuccess("");
     try {
-      const result = await userApi<AuthResult>("/auth/profile-image", {
-        method: "DELETE",
-      }, true);
-      if (result.success === false) throw new Error(result.message || "Could not remove your profile image.");
+      const result = await userApi<AuthResult>(
+        "/auth/profile-image",
+        {
+          method: "DELETE",
+        },
+        true,
+      );
+      if (result.success === false)
+        throw new Error(
+          result.message || "Could not remove your profile image.",
+        );
       saveMember({ ...profileMember, profileImage: null });
       setSelectedImage(null);
       setImagePreview("");
       if (imageInputRef.current) imageInputRef.current.value = "";
       setProfileSuccess(result.message || "Profile image removed.");
     } catch (cause) {
-      setProfileError(cause instanceof Error ? cause.message : "Could not remove your profile image.");
+      setProfileError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not remove your profile image.",
+      );
     } finally {
       setBusy(false);
     }
   }
 
   async function logout(allDevices = false) {
-    setBusy(true); setProfileError("");
+    setBusy(true);
+    setProfileError("");
     try {
-      await userApi(allDevices ? "/auth/logout-all" : "/auth/logout", { method: "POST" }, true);
+      await userApi(
+        allDevices ? "/auth/logout-all" : "/auth/logout",
+        { method: "POST" },
+        true,
+      );
     } catch (cause) {
-      setProfileError(cause instanceof Error ? cause.message : "Could not log out.");
+      setProfileError(
+        cause instanceof Error ? cause.message : "Could not log out.",
+      );
     } finally {
       saveAccessToken(null);
       sessionStorage.removeItem(MEMBER_KEY);
@@ -1739,10 +1907,13 @@ export function ProfilePage() {
       intro="Keep your details and speciality up to date."
       active="profile"
     >
-      <form className="profile-form" onSubmit={(event) => void updateProfile(event)}>
+      <form
+        className="profile-form"
+        onSubmit={(event) => void updateProfile(event)}
+      >
         <div className="profile-image-editor">
           <div className="profile-image-preview">
-            {(imagePreview || member.profileImage) ? (
+            {imagePreview || member.profileImage ? (
               <Image
                 src={imagePreview || member.profileImage || ""}
                 alt="Profile preview"
@@ -1751,7 +1922,14 @@ export function ProfilePage() {
                 unoptimized
               />
             ) : (
-              <span>{member.name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</span>
+              <span>
+                {member.name
+                  .split(/\s+/)
+                  .map((part) => part[0])
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </span>
             )}
           </div>
           <div className="profile-image-actions">
@@ -1767,16 +1945,31 @@ export function ProfilePage() {
                 setImagePreview(file ? URL.createObjectURL(file) : "");
               }}
             />
-            <button type="button" className="profile-image-button" onClick={() => imageInputRef.current?.click()} disabled={busy}>
+            <button
+              type="button"
+              className="profile-image-button"
+              onClick={() => imageInputRef.current?.click()}
+              disabled={busy}
+            >
               Choose image
             </button>
             {selectedImage && (
-              <button type="button" className="profile-image-button profile-image-upload" onClick={() => void uploadProfileImage()} disabled={busy}>
+              <button
+                type="button"
+                className="profile-image-button profile-image-upload"
+                onClick={() => void uploadProfileImage()}
+                disabled={busy}
+              >
                 {busy ? "Uploading…" : "Upload image"}
               </button>
             )}
             {member.profileImage && (
-              <button type="button" className="profile-image-remove" onClick={() => void deleteProfileImage()} disabled={busy}>
+              <button
+                type="button"
+                className="profile-image-remove"
+                onClick={() => void deleteProfileImage()}
+                disabled={busy}
+              >
                 Remove image
               </button>
             )}
@@ -1784,7 +1977,13 @@ export function ProfilePage() {
         </div>
         <label>
           Full Name*
-          <input name="fullName" defaultValue={member.name} minLength={2} maxLength={100} required />
+          <input
+            name="fullName"
+            defaultValue={member.name}
+            minLength={2}
+            maxLength={100}
+            required
+          />
         </label>
         <label>
           Email ID
@@ -1797,12 +1996,26 @@ export function ProfilePage() {
           </label>
           <label>
             Mobile Number
-            <input name="mobile" type="tel" inputMode="numeric" pattern="[6-9][0-9]{9}" maxLength={10} defaultValue={member.mobile} required />
+            <input
+              name="mobile"
+              type="tel"
+              inputMode="numeric"
+              pattern="[6-9][0-9]{9}"
+              maxLength={10}
+              defaultValue={member.mobile}
+              required
+            />
           </label>
         </div>
         <label>
           Hospital / Medical College / Institute Name*
-          <input name="affiliation" defaultValue={member.institute} minLength={2} maxLength={300} required />
+          <input
+            name="affiliation"
+            defaultValue={member.institute}
+            minLength={2}
+            maxLength={300}
+            required
+          />
         </label>
         <label>
           Speciality*
@@ -1810,24 +2023,46 @@ export function ProfilePage() {
             name="specialityId"
             defaultValue={member.specialityId || ""}
             required
-            options={specialityOptions.some((option) => option.value === member.specialityId)
-              ? specialityOptions
-              : [{ value: member.specialityId || "", label: member.speciality || "Current speciality" }, ...specialityOptions]}
+            options={
+              specialityOptions.some(
+                (option) => option.value === member.specialityId,
+              )
+                ? specialityOptions
+                : [
+                    {
+                      value: member.specialityId || "",
+                      label: member.speciality || "Current speciality",
+                    },
+                    ...specialityOptions,
+                  ]
+            }
           />
         </label>
         {profileError && <p className="form-error">{profileError}</p>}
-        {profileSuccess && <p className="success-note" role="status">{profileSuccess}</p>}
+        {profileSuccess && (
+          <p className="success-note" role="status">
+            {profileSuccess}
+          </p>
+        )}
         <button type="submit" className="button button-primary" disabled={busy}>
           {busy ? "Saving…" : "Save profile"}
         </button>
         <button
           type="button"
           className="logout-button"
-          onClick={() => void logout(false)} disabled={busy}
+          onClick={() => void logout(false)}
+          disabled={busy}
         >
           Log out
         </button>
-        <button type="button" className="logout-button" onClick={() => void logout(true)} disabled={busy}>Log out all devices</button>
+        <button
+          type="button"
+          className="logout-button"
+          onClick={() => void logout(true)}
+          disabled={busy}
+        >
+          Log out all devices
+        </button>
       </form>
     </MemberPageFrame>
   );

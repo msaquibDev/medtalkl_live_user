@@ -26,6 +26,7 @@ export type PublicConferenceResponse = {
   success: boolean;
   message: string;
   data: PublicConference[];
+  pagination?: { totalPages?: number };
 };
 
 function formatDateTime(value?: string) {
@@ -74,16 +75,27 @@ export function toConferenceCard(
 
 export async function fetchPublicConferences({
   type,
+  search = "",
 }: {
   type: string;
+  search?: string;
 }) {
-  const query = new URLSearchParams({
-    sortBy: "startDateTime",
-    order: "asc",
-  });
+  if (search.trim()) {
+    const all: PublicConference[] = [];
+    const firstQuery = new URLSearchParams({ page: "1", limit: "100", search: search.trim(), sortBy: "startDateTime", order: "asc" });
+    const first = await userApi<PublicConferenceResponse>(`/conferences/public?${firstQuery}`);
+    all.push(...(Array.isArray(first.data) ? first.data : []));
+    const totalPages = Math.max(1, first.pagination?.totalPages || 1);
+    for (let page = 2; page <= totalPages; page += 1) {
+      const query = new URLSearchParams({ page: String(page), limit: "100", search: search.trim(), sortBy: "startDateTime", order: "asc" });
+      const response = await userApi<PublicConferenceResponse>(`/conferences/public?${query}`);
+      if (Array.isArray(response.data)) all.push(...response.data);
+    }
+    return { ...first, data: all };
+  }
   const path = type === "All"
-    ? `/conferences/public/all?${query}`
-    : `/conferences/public/type/${encodeURIComponent(type)}/all?${query}`;
+    ? "/conferences/public/all"
+    : `/conferences/public/type/${encodeURIComponent(type)}/all`;
   return userApi<PublicConferenceResponse>(path);
 }
 
