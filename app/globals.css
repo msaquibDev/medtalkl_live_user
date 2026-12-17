@@ -72,6 +72,13 @@ select:focus-visible {
   outline: 3px solid #a6d8cb;
   outline-offset: 2px;
 }
+input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="range"]):focus,
+select:not(.member-select-validation):focus,
+textarea:focus {
+  outline: none !important;
+  border-color: #157967 !important;
+  box-shadow: none !important;
+}
 button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -5578,14 +5585,14 @@ body {
     border-color 140ms ease,
     box-shadow 140ms ease;
 }
-.member-select-trigger:hover,
-.member-select-trigger[aria-expanded="true"] {
-  border-color: #79a99a;
-}
-.member-select-trigger:focus-visible {
+.member-select-trigger:focus {
   outline: none;
   border-color: #157967;
-  box-shadow: 0 0 0 3px rgb(21 121 103 / 14%);
+  box-shadow: none;
+}
+.member-select-trigger[aria-expanded="true"] {
+  border-color: #157967;
+  box-shadow: none;
 }
 .member-select-trigger svg {
   flex: none;
