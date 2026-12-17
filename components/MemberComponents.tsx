@@ -42,7 +42,7 @@ export function useMemberGuard() {
     return () => { active = false; };
   }, [router]);
 
-  return { member, ready };
+  return { member, ready, setMember };
 }
 
 export function MemberPageFrame({

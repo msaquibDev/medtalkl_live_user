@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -82,19 +83,29 @@ export function MemberHeader({
                 className="member-chip"
                 onClick={closeMenu}
               >
-                <span>
-                  {(member?.name || "Doctor")
-                    .split(" ")
-                    .map((part) => part[0])
-                    .slice(0, 2)
-                    .join("")
-                    .toUpperCase()}
+                <span className="member-chip-avatar">
+                  {member?.profileImage ? (
+                    <Image
+                      src={member.profileImage}
+                      alt=""
+                      width={31}
+                      height={31}
+                      unoptimized
+                    />
+                  ) : (
+                    (member?.name || "Doctor")
+                      .split(" ")
+                      .map((part) => part[0])
+                      .slice(0, 2)
+                      .join("")
+                      .toUpperCase()
+                  )}
                 </span>
                 {member?.name?.split(" ")[0] || "My Profile"}
               </Link>
-              <button className="member-logout" onClick={logout}>
+              {/* <button className="member-logout" onClick={logout}>
                 Log Out
-              </button>
+              </button> */}
             </nav>
           </>
         ) : (

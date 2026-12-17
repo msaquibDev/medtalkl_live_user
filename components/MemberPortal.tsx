@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -25,7 +25,13 @@ import type {
 } from "@/lib/catalog/model";
 import { promotionalConferences } from "@/lib/promotionalConferences";
 import { FormDropdown } from "@/components/FormDropdown";
-import { saveAccessToken, userApi } from "@/lib/user-auth";
+import {
+  memberFromUser,
+  saveAccessToken,
+  userApi,
+  userFrom,
+  type AuthResult,
+} from "@/lib/user-auth";
 import { SiteLayout } from "@/components/MemberSiteLayout";
 import {
   ConferenceCard,
@@ -1588,12 +1594,132 @@ export function LearningPage() {
 }
 
 export function ProfilePage() {
-  const { member } = useMemberGuard();
-  const { specialities } = useCatalog();
+  const { member, setMember } = useMemberGuard();
   const router = useRouter();
   const [profileError, setProfileError] = useState("");
+  const [profileSuccess, setProfileSuccess] = useState("");
   const [busy, setBusy] = useState(false);
-  if (!member) return <div className="member-loading" />;
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState("");
+  const [specialityOptions, setSpecialityOptions] = useState<
+    { value: string; label: string }[]
+  >([]);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    userApi<{ data?: { _id?: string; specialityName?: string }[] }>("/specialities")
+      .then((result) => {
+        if (!active || !Array.isArray(result.data)) return;
+        setSpecialityOptions(
+          result.data.flatMap((item) =>
+            item._id && item.specialityName
+              ? [{ value: item._id, label: item.specialityName }]
+              : [],
+          ),
+        );
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!imagePreview) return;
+    return () => URL.revokeObjectURL(imagePreview);
+  }, [imagePreview]);
+
+  const profileMember = member;
+  if (!profileMember) return <div className="member-loading" />;
+
+  function saveMember(nextMember: Member) {
+    setMember(nextMember);
+    sessionStorage.setItem(MEMBER_KEY, JSON.stringify(nextMember));
+    window.dispatchEvent(new Event("medtalk:member-updated"));
+  }
+
+  async function updateProfile(event: FormEvent<HTMLFormElement>) {
+    if (!profileMember) return;
+    event.preventDefault();
+    setBusy(true);
+    setProfileError("");
+    setProfileSuccess("");
+    const formData = new FormData(event.currentTarget);
+    const body = {
+      fullName: String(formData.get("fullName") || "").trim(),
+      mobile: String(formData.get("mobile") || "").replace(/\D/g, ""),
+      affiliation: String(formData.get("affiliation") || "").trim(),
+      specialityId: String(formData.get("specialityId") || ""),
+    };
+    try {
+      const result = await userApi<AuthResult>("/auth/profile", {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }, true);
+      if (result.success === false) throw new Error(result.message || "Could not update your profile.");
+      const updatedUser = userFrom(result);
+      if (!updatedUser) throw new Error("The profile response did not include updated user details.");
+      saveMember({ ...memberFromUser(updatedUser), profileImage: profileMember.profileImage });
+      setProfileSuccess(result.message || "Profile updated successfully.");
+    } catch (cause) {
+      setProfileError(cause instanceof Error ? cause.message : "Could not update your profile.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uploadProfileImage() {
+    if (!profileMember || !selectedImage) return;
+    setBusy(true);
+    setProfileError("");
+    setProfileSuccess("");
+    const formData = new FormData();
+    formData.set("profileImage", selectedImage);
+    try {
+      const result = await userApi<AuthResult>("/auth/profile-image", {
+        method: "PUT",
+        body: formData,
+      }, true);
+      if (result.success === false) throw new Error(result.message || "Could not upload your profile image.");
+      const data = result.data && typeof result.data === "object"
+        ? result.data as Record<string, unknown>
+        : {};
+      if (typeof data.profileImage !== "string") {
+        throw new Error("The upload response did not include the profile image URL.");
+      }
+      saveMember({ ...profileMember, profileImage: data.profileImage });
+      setSelectedImage(null);
+      setImagePreview("");
+      if (imageInputRef.current) imageInputRef.current.value = "";
+      setProfileSuccess(result.message || "Profile image updated successfully.");
+    } catch (cause) {
+      setProfileError(cause instanceof Error ? cause.message : "Could not upload your profile image.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteProfileImage() {
+    if (!profileMember || !profileMember.profileImage || !window.confirm("Remove your profile image?")) return;
+    setBusy(true);
+    setProfileError("");
+    setProfileSuccess("");
+    try {
+      const result = await userApi<AuthResult>("/auth/profile-image", {
+        method: "DELETE",
+      }, true);
+      if (result.success === false) throw new Error(result.message || "Could not remove your profile image.");
+      saveMember({ ...profileMember, profileImage: null });
+      setSelectedImage(null);
+      setImagePreview("");
+      if (imageInputRef.current) imageInputRef.current.value = "";
+      setProfileSuccess(result.message || "Profile image removed.");
+    } catch (cause) {
+      setProfileError(cause instanceof Error ? cause.message : "Could not remove your profile image.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function logout(allDevices = false) {
     setBusy(true); setProfileError("");
     try {
@@ -1613,54 +1739,87 @@ export function ProfilePage() {
       intro="Keep your details and speciality up to date."
       active="profile"
     >
-      <form className="profile-form">
+      <form className="profile-form" onSubmit={(event) => void updateProfile(event)}>
+        <div className="profile-image-editor">
+          <div className="profile-image-preview">
+            {(imagePreview || member.profileImage) ? (
+              <Image
+                src={imagePreview || member.profileImage || ""}
+                alt="Profile preview"
+                width={96}
+                height={96}
+                unoptimized
+              />
+            ) : (
+              <span>{member.name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</span>
+            )}
+          </div>
+          <div className="profile-image-actions">
+            <strong>Profile image</strong>
+            <input
+              ref={imageInputRef}
+              className="profile-image-input"
+              type="file"
+              accept="image/*"
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0] || null;
+                setSelectedImage(file);
+                setImagePreview(file ? URL.createObjectURL(file) : "");
+              }}
+            />
+            <button type="button" className="profile-image-button" onClick={() => imageInputRef.current?.click()} disabled={busy}>
+              Choose image
+            </button>
+            {selectedImage && (
+              <button type="button" className="profile-image-button profile-image-upload" onClick={() => void uploadProfileImage()} disabled={busy}>
+                {busy ? "Uploading…" : "Upload image"}
+              </button>
+            )}
+            {member.profileImage && (
+              <button type="button" className="profile-image-remove" onClick={() => void deleteProfileImage()} disabled={busy}>
+                Remove image
+              </button>
+            )}
+          </div>
+        </div>
         <label>
           Full Name*
-          <input name="name" defaultValue={member.name} required readOnly />
+          <input name="fullName" defaultValue={member.name} minLength={2} maxLength={100} required />
         </label>
         <label>
           Email ID
-          <input type="email" value={member.email} readOnly />
+          <input type="email" value={member.email} readOnly disabled />
         </label>
         <div className="form-pair">
           <label>
             Phone Code
-            <FormDropdown
-              name="phoneCode"
-              defaultValue={member.phoneCode}
-              disabled
-              options={["+91", "+1", "+44", "+971"].map((value) => ({
-                value,
-                label: value,
-              }))}
-            />
+            <input value={member.phoneCode || "+91"} readOnly disabled />
           </label>
           <label>
             Mobile Number
-            <input name="mobile" defaultValue={member.mobile} required readOnly />
+            <input name="mobile" type="tel" inputMode="numeric" pattern="[6-9][0-9]{9}" maxLength={10} defaultValue={member.mobile} required />
           </label>
         </div>
         <label>
           Hospital / Medical College / Institute Name*
-          <input name="institute" defaultValue={member.institute} required readOnly />
+          <input name="affiliation" defaultValue={member.institute} minLength={2} maxLength={300} required />
         </label>
         <label>
           Speciality*
           <FormDropdown
-            name="speciality"
-            defaultValue={member.speciality}
+            name="specialityId"
+            defaultValue={member.specialityId || ""}
             required
-            disabled
-            options={Array.from(
-              new Set([
-                member.speciality,
-                ...specialities.map((item) => item.name),
-              ]),
-            ).map((value) => ({ value, label: value }))}
+            options={specialityOptions.some((option) => option.value === member.specialityId)
+              ? specialityOptions
+              : [{ value: member.specialityId || "", label: member.speciality || "Current speciality" }, ...specialityOptions]}
           />
         </label>
         {profileError && <p className="form-error">{profileError}</p>}
-        <p className="empty-note">Profile changes and profile photos are unavailable because the published API contract restricts profile updates to admins and does not document profile image routes.</p>
+        {profileSuccess && <p className="success-note" role="status">{profileSuccess}</p>}
+        <button type="submit" className="button button-primary" disabled={busy}>
+          {busy ? "Saving…" : "Save profile"}
+        </button>
         <button
           type="button"
           className="logout-button"

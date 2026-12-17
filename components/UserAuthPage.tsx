@@ -14,7 +14,6 @@ import {
   saveAccessToken,
   tokenFrom,
   userApi,
-  userFrom,
   type AuthResult,
 } from "@/lib/user-auth";
 
@@ -104,7 +103,7 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
         if (response.success === false)
           throw new Error(response.message || "OTP verification failed.");
         saveAccessToken(tokenFrom(response));
-        const user = userFrom(response) || (await currentUser());
+        const user = await currentUser();
         if (!user)
           throw new Error("Login response did not include a current user.");
         if (user.role !== "user")

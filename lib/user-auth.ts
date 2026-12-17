@@ -8,7 +8,7 @@ export type ApiUser = {
   email: string;
   mobile: string;
   affiliation: string;
-  specialityId: string;
+  specialityId: string | { _id?: string; id?: string; specialityName?: string };
   profileImage: string | null;
   role: "user" | "admin";
   status: "pending" | "active";
@@ -74,11 +74,18 @@ export function userFrom(result: AuthResult): ApiUser | null {
   const user = record.user && typeof record.user === "object"
     ? record.user as Record<string, unknown>
     : record;
-  if (typeof user._id !== "string" || typeof user.fullName !== "string") return null;
-  return user as unknown as ApiUser;
+  const id = typeof user._id === "string" ? user._id : user.id;
+  if (typeof id !== "string" || typeof user.fullName !== "string") return null;
+  return { ...user, _id: id } as unknown as ApiUser;
 }
 
 export function memberFromUser(user: ApiUser) {
+  const specialityId = typeof user.specialityId === "string"
+    ? user.specialityId
+    : user.specialityId?._id || user.specialityId?.id || "";
+  const specialityName = typeof user.specialityId === "object"
+    ? user.specialityId.specialityName
+    : undefined;
   return {
     id: user._id,
     name: user.fullName,
@@ -86,9 +93,9 @@ export function memberFromUser(user: ApiUser) {
     phoneCode: "+91",
     mobile: user.mobile,
     institute: user.affiliation,
-    speciality: typeof user.specialityId === "string" ? user.specialityId : "",
-    specialityId: typeof user.specialityId === "string" ? user.specialityId : "",
-    profileImage: user.profileImage,
+    speciality: specialityName || specialityId,
+    specialityId,
+    profileImage: typeof user.profileImage === "string" ? user.profileImage : null,
     role: user.role,
   };
 }
