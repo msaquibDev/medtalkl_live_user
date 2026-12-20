@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -13,43 +13,19 @@ import {
   Stethoscope,
   Video,
 } from "lucide-react";
-import type { ConferenceCardItem, Faculty, FacultyVideo, Member } from "@/lib/catalog/model";
-import { currentUser, getAccessToken, memberFromUser } from "@/lib/user-auth";
-
-const MEMBER_SESSION_KEY = "meditalk-member";
+import type { ConferenceCardItem, Faculty, FacultyVideo } from "@/lib/catalog/model";
+import { getAccessToken } from "@/lib/user-auth";
+import { useMemberSessionState } from "@/components/MemberSession";
 
 export function useMemberSession(requireAuth = true) {
   const router = useRouter();
-  const [member, setMember] = useState<Member | null>(null);
-  const [ready, setReady] = useState(() => !requireAuth && !getAccessToken());
+  const { member, ready, setMember } = useMemberSessionState();
 
   useEffect(() => {
-    let active = true;
-    if (!getAccessToken()) {
-      if (requireAuth) {
-        const next = `${window.location.pathname}${window.location.search}`;
-        router.replace(`/login?next=${encodeURIComponent(next)}`);
-      }
-      return () => { active = false; };
-    }
-    currentUser().then((user) => {
-      if (!active) return;
-      const current = memberFromUser(user);
-      sessionStorage.setItem(MEMBER_SESSION_KEY, JSON.stringify(current));
-      setMember(current);
-      setReady(true);
-    }).catch(() => {
-      if (!active) return;
-      sessionStorage.removeItem(MEMBER_SESSION_KEY);
-      setMember(null);
-      setReady(true);
-      if (requireAuth) {
-        const next = `${window.location.pathname}${window.location.search}`;
-        router.replace(`/login?next=${encodeURIComponent(next)}`);
-      }
-    });
-    return () => { active = false; };
-  }, [requireAuth, router]);
+    if (!requireAuth || !ready || member || getAccessToken()) return;
+    const next = `${window.location.pathname}${window.location.search}`;
+    router.replace(`/login?next=${encodeURIComponent(next)}`);
+  }, [member, ready, requireAuth, router]);
 
   return { member, ready, setMember };
 }

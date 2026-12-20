@@ -1,6 +1,7 @@
 export const USER_API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "https://medtalk-l8td.onrender.com/api";
 const ACCESS_TOKEN_KEY = "medtalk-user-access-token";
+let accessTokenRefresh: Promise<void> | null = null;
 
 export type ApiUser = {
   _id: string;
@@ -67,6 +68,29 @@ export function tokenFrom(result: AuthResult): string | null {
   return typeof token === "string" ? token : null;
 }
 
+function refreshAccessToken() {
+  if (!accessTokenRefresh) {
+    accessTokenRefresh = (async () => {
+      const refreshed = await userApi<AuthResult>("/auth/refresh-token", {
+        method: "POST",
+      });
+      if (refreshed.success === false) {
+        throw new Error(refreshed.message || "Could not restore your session.");
+      }
+      const token = tokenFrom(refreshed);
+      if (!token) {
+        throw new Error(
+          "Session refresh response did not include an access token.",
+        );
+      }
+      saveAccessToken(token);
+    })().finally(() => {
+      accessTokenRefresh = null;
+    });
+  }
+  return accessTokenRefresh;
+}
+
 export function userFrom(result: AuthResult): ApiUser | null {
   const data = result.data;
   if (!data || typeof data !== "object") return null;
@@ -102,17 +126,43 @@ export function memberFromUser(user: ApiUser) {
 
 export async function currentUser(): Promise<ApiUser> {
   let result: AuthResult;
-  try {
-    result = await userApi("/auth/me", {}, true);
-  } catch {
-    const refreshed = await userApi<AuthResult>("/auth/refresh-token", { method: "POST" });
-    const token = tokenFrom(refreshed);
-    if (!token) throw new Error("Session refresh response did not include an access token.");
-    saveAccessToken(token);
-    result = await userApi("/auth/me", {}, true);
+  if (!getAccessToken()) {
+    try {
+      await refreshAccessToken();
+    } catch (cause) {
+      saveAccessToken(null);
+      throw cause;
+    }
+    try {
+      result = await userApi("/auth/me", {}, true);
+    } catch (cause) {
+      saveAccessToken(null);
+      throw cause;
+    }
+  } else {
+    try {
+      result = await userApi("/auth/me", {}, true);
+    } catch {
+      try {
+        await refreshAccessToken();
+        result = await userApi("/auth/me", {}, true);
+      } catch (cause) {
+        saveAccessToken(null);
+        throw cause;
+      }
+    }
   }
   const user = userFrom(result);
   if (!user) throw new Error("Current user response did not include a user profile.");
   if (user.role !== "user") throw new Error("This account cannot access the User Side.");
   return user;
+}
+
+export async function restoreCurrentUser(): Promise<ApiUser> {
+  try {
+    await refreshAccessToken();
+  } catch (cause) {
+    if (!getAccessToken()) throw cause;
+  }
+  return currentUser();
 }

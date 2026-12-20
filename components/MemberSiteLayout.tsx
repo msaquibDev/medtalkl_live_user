@@ -3,36 +3,29 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Menu, X, ArrowRight } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import type { Member } from "@/lib/catalog/model";
 import {
-  currentUser,
-  getAccessToken,
-  memberFromUser,
+  MemberSessionProvider,
+  memberInitials,
+  useMemberSessionState,
+  useOptionalMemberSessionState,
+} from "@/components/MemberSession";
+import {
   saveAccessToken,
   userApi,
 } from "@/lib/user-auth";
 
-const MEMBER_SESSION_KEY = "meditalk-member";
-
-function readMember(): Member | null {
-  try {
-    return JSON.parse(
-      sessionStorage.getItem(MEMBER_SESSION_KEY) || "null",
-    ) as Member | null;
-  } catch {
-    return null;
-  }
-}
-
 export function MemberHeader({
   signedIn = false,
+  authLoading = false,
   member,
   onLogout,
 }: {
   signedIn?: boolean;
+  authLoading?: boolean;
   member?: Member | null;
   onLogout?: () => void;
 }) {
@@ -52,7 +45,15 @@ export function MemberHeader({
           className="site-brand"
           label="Medtalk.live home"
         />
-        {signedIn ? (
+        {authLoading ? (
+          <div className="header-actions">
+            <span
+              className="member-auth-loading"
+              role="status"
+              aria-label="Checking your session"
+            />
+          </div>
+        ) : signedIn ? (
           <>
             <button
               className="mobile-menu"
@@ -88,26 +89,15 @@ export function MemberHeader({
                 href="/member/profile"
                 className="member-chip"
                 onClick={closeMenu}
+                aria-label="My profile"
+                title="My profile"
               >
-                <span className="member-chip-avatar">
-                  {member?.profileImage ? (
-                    <Image
-                      src={member.profileImage}
-                      alt=""
-                      width={31}
-                      height={31}
-                      unoptimized
-                    />
-                  ) : (
-                    (member?.name || "Doctor")
-                      .split(" ")
-                      .map((part) => part[0])
-                      .slice(0, 2)
-                      .join("")
-                      .toUpperCase()
-                  )}
-                </span>
-                {member?.name || "My Profile"}
+                <MemberAvatar
+                  name={member?.name}
+                  src={member?.profileImage}
+                  size={31}
+                  className="member-chip-avatar"
+                />
               </Link>
               {/* <button
                 className="member-logout"
@@ -130,6 +120,41 @@ export function MemberHeader({
         )}
       </div>
     </header>
+  );
+}
+
+export function MemberAvatar({
+  name,
+  src,
+  size,
+  className = "",
+  alt = "",
+}: {
+  name?: string | null;
+  src?: string | null;
+  size: number;
+  className?: string;
+  alt?: string;
+}) {
+  const [failedSource, setFailedSource] = useState<string | null>(null);
+  return (
+    <span
+      className={`member-avatar ${className}`}
+      style={{ width: size, height: size, fontSize: size <= 40 ? 10 : 24 }}
+    >
+      {src && failedSource !== src ? (
+        <Image
+          src={src}
+          alt={alt}
+          width={size}
+          height={size}
+          unoptimized
+          onError={() => setFailedSource(src)}
+        />
+      ) : (
+        memberInitials(name)
+      )}
+    </span>
   );
 }
 
@@ -161,80 +186,46 @@ export function MemberFooter({ signedIn = false }: { signedIn?: boolean }) {
   );
 }
 
-export function SiteLayout({
-  children,
-  signedIn = false,
-  member,
-}: {
-  children: ReactNode;
-  signedIn?: boolean;
-  member?: Member | null;
-}) {
-  const [activeMember, setActiveMember] = useState<Member | null>(
-    member ?? null,
-  );
-  const [authReady, setAuthReady] = useState(false);
+function SiteLayoutContent({ children }: { children: ReactNode }) {
+  const {
+    member,
+    ready: authReady,
+    setMember,
+  } = useMemberSessionState();
   const router = useRouter();
-
-  useEffect(() => {
-    let active = true;
-    const sync = () => {
-      const saved = readMember();
-      if (saved && active) setActiveMember(saved);
-      if (!getAccessToken()) {
-        if (active) {
-          setActiveMember(null);
-          setAuthReady(true);
-        }
-        return;
-      }
-      currentUser()
-        .then((user) => {
-          if (!active) return;
-          const next = memberFromUser(user);
-          sessionStorage.setItem(MEMBER_SESSION_KEY, JSON.stringify(next));
-          setActiveMember(next);
-          setAuthReady(true);
-        })
-        .catch(() => {
-          if (!active) return;
-          saveAccessToken(null);
-          sessionStorage.removeItem(MEMBER_SESSION_KEY);
-          setActiveMember(null);
-          setAuthReady(true);
-        });
-    };
-    sync();
-    window.addEventListener("medtalk:member-updated", sync);
-    return () => {
-      active = false;
-      window.removeEventListener("medtalk:member-updated", sync);
-    };
-  }, []);
 
   async function logout() {
     await userApi("/auth/logout", { method: "POST" }, true).catch(
       () => undefined,
     );
     saveAccessToken(null);
-    sessionStorage.removeItem(MEMBER_SESSION_KEY);
-    setActiveMember(null);
-    setAuthReady(true);
+    setMember(null);
     router.push("/");
   }
 
-  const headerMember = activeMember;
-  const headerSignedIn = authReady ? Boolean(headerMember) : signedIn;
+  const headerSignedIn = authReady && Boolean(member);
   return (
     <div className="member-site">
       <MemberHeader
         signedIn={headerSignedIn}
-        member={headerMember}
+        authLoading={!authReady}
+        member={member}
         onLogout={() => void logout()}
       />
       {children}
       <MemberFooter signedIn={headerSignedIn} />
     </div>
+  );
+}
+
+export function SiteLayout({ children }: { children: ReactNode }) {
+  const session = useOptionalMemberSessionState();
+  return session ? (
+    <SiteLayoutContent>{children}</SiteLayoutContent>
+  ) : (
+    <MemberSessionProvider>
+      <SiteLayoutContent>{children}</SiteLayoutContent>
+    </MemberSessionProvider>
   );
 }
 

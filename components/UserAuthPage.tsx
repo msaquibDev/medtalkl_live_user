@@ -8,6 +8,7 @@ import { ArrowRight } from "lucide-react";
 import { FormDropdown } from "@/components/FormDropdown";
 import { CountryCodeField } from "@/components/CountryCodeField";
 import { SiteLayout } from "@/components/MemberSiteLayout";
+import { MEMBER_SESSION_KEY } from "@/components/MemberSession";
 import {
   currentUser,
   memberFromUser,
@@ -17,10 +18,15 @@ import {
   type AuthResult,
 } from "@/lib/user-auth";
 
+const OTP_SEND_TIMEOUT_MS = 15_000;
+
 export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
   const [target, setTarget] = useState("");
   const [sent, setSent] = useState(false);
+  const [otpRequestState, setOtpRequestState] = useState<
+    "idle" | "sending" | "sent" | "timed-out" | "failed"
+  >("idle");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [specialityOptions, setSpecialityOptions] = useState<
@@ -49,6 +55,41 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
       });
   }, []);
 
+  async function sendEmailOtp(email: string) {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(
+      () => controller.abort(),
+      OTP_SEND_TIMEOUT_MS,
+    );
+    try {
+      const response = await userApi<AuthResult>(
+        "/auth/user/login/email/send-otp",
+        {
+          method: "POST",
+          body: JSON.stringify({ email }),
+          signal: controller.signal,
+        },
+      );
+      if (response.success !== true)
+        throw new Error(response.message || "Could not send OTP.");
+      setOtpRequestState("sent");
+    } catch (cause) {
+      if (controller.signal.aborted) {
+        setOtpRequestState("timed-out");
+        setError(
+          "The OTP request is taking longer than expected. If you received a code, enter it below; otherwise use Resend OTP.",
+        );
+      } else {
+        setOtpRequestState("failed");
+        setError(
+          cause instanceof Error ? cause.message : "Could not send OTP.",
+        );
+      }
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -76,23 +117,11 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
           );
           if (registration.success === false)
             throw new Error(registration.message || "Registration failed.");
-          const response = await userApi<AuthResult>(
-            "/auth/user/login/email/send-otp",
-            { method: "POST", body: JSON.stringify({ email }) },
-          );
-          if (response.success === false)
-            throw new Error(response.message || "Could not send OTP.");
-          setTarget(email);
-        } else {
-          const response = await userApi<AuthResult>(
-            "/auth/user/login/email/send-otp",
-            { method: "POST", body: JSON.stringify({ email }) },
-          );
-          if (response.success === false)
-            throw new Error(response.message || "Could not send OTP.");
-          setTarget(email);
         }
+        setTarget(email);
         setSent(true);
+        setOtpRequestState("sending");
+        void sendEmailOtp(email);
       } else {
         const otp = String(data.get("otp") || "").trim();
         if (!/^\d{6}$/.test(otp)) throw new Error("Enter the six-digit OTP.");
@@ -100,18 +129,25 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
           "/auth/user/login/email/verify-otp",
           { method: "POST", body: JSON.stringify({ email: target, otp }) },
         );
-        if (response.success === false)
+        if (response.success !== true)
           throw new Error(response.message || "OTP verification failed.");
-        saveAccessToken(tokenFrom(response));
+        const accessToken = tokenFrom(response);
+        if (!accessToken) {
+          throw new Error(
+            "Login succeeded without an access token. Please try again.",
+          );
+        }
+        saveAccessToken(accessToken);
         const user = await currentUser();
         if (!user)
           throw new Error("Login response did not include a current user.");
         if (user.role !== "user")
           throw new Error("This account cannot access the User Side.");
         sessionStorage.setItem(
-          "meditalk-member",
+          MEMBER_SESSION_KEY,
           JSON.stringify(memberFromUser(user)),
         );
+        window.dispatchEvent(new Event("medtalk:member-updated"));
         const next = new URLSearchParams(window.location.search).get("next");
         router.push(next?.startsWith("/") ? next : "/member/dashboard");
       }
@@ -216,7 +252,13 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
           {sent && (
             <>
               <p className="otp-notice">
-                A one-time code has been sent to {target}.
+                {otpRequestState === "sending"
+                  ? `Requesting a one-time code for ${target}…`
+                  : otpRequestState === "timed-out"
+                    ? "The request is taking longer than expected. Enter the code if it arrived, or resend it."
+                    : otpRequestState === "failed"
+                      ? "The code request could not be confirmed. You can try resending the code."
+                      : `A one-time code has been sent to ${target}.`}
               </p>
               <label>
                 One-time password (OTP)*
@@ -233,34 +275,14 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
               <button
                 className="text-button"
                 type="button"
-                disabled={busy}
+                disabled={busy || otpRequestState === "sending"}
                 onClick={async () => {
                   setError("");
-                  setBusy(true);
-                  try {
-                    const result = await userApi<AuthResult>(
-                      "/auth/user/login/email/send-otp",
-                      {
-                        method: "POST",
-                        body: JSON.stringify({ email: target }),
-                      },
-                    );
-                    if (result.success === false)
-                      throw new Error(
-                        result.message || "Could not resend OTP.",
-                      );
-                  } catch (cause) {
-                    setError(
-                      cause instanceof Error
-                        ? cause.message
-                        : "Could not resend OTP.",
-                    );
-                  } finally {
-                    setBusy(false);
-                  }
+                  setOtpRequestState("sending");
+                  void sendEmailOtp(target);
                 }}
               >
-                Resend OTP
+                {otpRequestState === "sending" ? "Sending…" : "Resend OTP"}
               </button>
             </>
           )}
@@ -292,6 +314,8 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
                 onClick={() => {
                   setSent(false);
                   setTarget("");
+                  setOtpRequestState("idle");
+                  setError("");
                 }}
               >
                 Start over

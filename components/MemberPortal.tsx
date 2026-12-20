@@ -25,14 +25,16 @@ import type {
 } from "@/lib/catalog/model";
 import { promotionalConferences } from "@/lib/promotionalConferences";
 import { FormDropdown } from "@/components/FormDropdown";
+import { MEMBER_SESSION_KEY } from "@/components/MemberSession";
 import {
+  currentUser,
   memberFromUser,
   saveAccessToken,
   userApi,
   userFrom,
   type AuthResult,
 } from "@/lib/user-auth";
-import { SiteLayout } from "@/components/MemberSiteLayout";
+import { MemberAvatar, SiteLayout } from "@/components/MemberSiteLayout";
 import {
   ConferenceCard,
   MemberPageFrame,
@@ -44,7 +46,6 @@ import {
 } from "@/components/MemberComponents";
 import { ConferenceHighlights } from "@/components/PublicConferencePages";
 
-const MEMBER_KEY = "meditalk-member";
 const MEMBERS_KEY = "meditalk-members";
 
 type LearningEntitlements = { videoIds: number[]; conferenceIds: number[] };
@@ -683,7 +684,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         JSON.stringify([...members, pendingMember]),
       );
     }
-    sessionStorage.setItem(MEMBER_KEY, JSON.stringify(pendingMember));
+    sessionStorage.setItem(MEMBER_SESSION_KEY, JSON.stringify(pendingMember));
     const next = new URLSearchParams(window.location.search).get("next");
     router.push(next?.startsWith("/") ? next : "/member/dashboard");
   }
@@ -1708,7 +1709,7 @@ export function ProfilePage() {
   const [profileError, setProfileError] = useState("");
   const [profileSuccess, setProfileSuccess] = useState("");
   const [busy, setBusy] = useState(false);
-  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [imageAction, setImageAction] = useState<"upload" | null>(null);
   const [imagePreview, setImagePreview] = useState("");
   const [specialityOptions, setSpecialityOptions] = useState<
     { value: string; label: string }[]
@@ -1746,8 +1747,6 @@ export function ProfilePage() {
 
   function saveMember(nextMember: Member) {
     setMember(nextMember);
-    sessionStorage.setItem(MEMBER_KEY, JSON.stringify(nextMember));
-    window.dispatchEvent(new Event("medtalk:member-updated"));
   }
 
   async function updateProfile(event: FormEvent<HTMLFormElement>) {
@@ -1772,17 +1771,28 @@ export function ProfilePage() {
         },
         true,
       );
-      if (result.success === false)
+      if (result.success !== true)
         throw new Error(result.message || "Could not update your profile.");
       const updatedUser = userFrom(result);
-      if (!updatedUser)
-        throw new Error(
-          "The profile response did not include updated user details.",
-        );
+      const responseMember = updatedUser
+        ? memberFromUser(updatedUser)
+        : null;
+      const selectedSpeciality = specialityOptions.find(
+        (option) => option.value === body.specialityId,
+      )?.label;
       saveMember({
-        ...memberFromUser(updatedUser),
+        ...profileMember,
+        name: responseMember?.name || body.fullName,
+        mobile: responseMember?.mobile || body.mobile,
+        institute: responseMember?.institute || body.affiliation,
+        specialityId: responseMember?.specialityId || body.specialityId,
+        speciality:
+          responseMember?.speciality ||
+          selectedSpeciality ||
+          profileMember.speciality,
         profileImage: profileMember.profileImage,
       });
+      saveMember(memberFromUser(await currentUser()));
       setProfileSuccess(result.message || "Profile updated successfully.");
     } catch (cause) {
       setProfileError(
@@ -1795,13 +1805,14 @@ export function ProfilePage() {
     }
   }
 
-  async function uploadProfileImage() {
-    if (!profileMember || !selectedImage) return;
+  async function uploadProfileImage(image: File) {
+    if (!profileMember || busy) return;
     setBusy(true);
+    setImageAction("upload");
     setProfileError("");
     setProfileSuccess("");
     const formData = new FormData();
-    formData.set("profileImage", selectedImage);
+    formData.set("profileImage", image);
     try {
       const result = await userApi<AuthResult>(
         "/auth/profile-image",
@@ -1811,7 +1822,7 @@ export function ProfilePage() {
         },
         true,
       );
-      if (result.success === false)
+      if (result.success !== true)
         throw new Error(
           result.message || "Could not upload your profile image.",
         );
@@ -1819,13 +1830,12 @@ export function ProfilePage() {
         result.data && typeof result.data === "object"
           ? (result.data as Record<string, unknown>)
           : {};
-      if (typeof data.profileImage !== "string") {
+      if (typeof data.profileImage !== "string" || !data.profileImage) {
         throw new Error(
           "The upload response did not include the profile image URL.",
         );
       }
       saveMember({ ...profileMember, profileImage: data.profileImage });
-      setSelectedImage(null);
       setImagePreview("");
       if (imageInputRef.current) imageInputRef.current.value = "";
       setProfileSuccess(
@@ -1837,45 +1847,9 @@ export function ProfilePage() {
           ? cause.message
           : "Could not upload your profile image.",
       );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function deleteProfileImage() {
-    if (
-      !profileMember ||
-      !profileMember.profileImage ||
-      !window.confirm("Remove your profile image?")
-    )
-      return;
-    setBusy(true);
-    setProfileError("");
-    setProfileSuccess("");
-    try {
-      const result = await userApi<AuthResult>(
-        "/auth/profile-image",
-        {
-          method: "DELETE",
-        },
-        true,
-      );
-      if (result.success === false)
-        throw new Error(
-          result.message || "Could not remove your profile image.",
-        );
-      saveMember({ ...profileMember, profileImage: null });
-      setSelectedImage(null);
       setImagePreview("");
-      if (imageInputRef.current) imageInputRef.current.value = "";
-      setProfileSuccess(result.message || "Profile image removed.");
-    } catch (cause) {
-      setProfileError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not remove your profile image.",
-      );
     } finally {
+      setImageAction(null);
       setBusy(false);
     }
   }
@@ -1895,7 +1869,7 @@ export function ProfilePage() {
       );
     } finally {
       saveAccessToken(null);
-      sessionStorage.removeItem(MEMBER_KEY);
+      setMember(null);
       router.replace("/login");
       setBusy(false);
     }
@@ -1908,29 +1882,17 @@ export function ProfilePage() {
     >
       <form
         className="profile-form"
+        aria-busy={busy}
         onSubmit={(event) => void updateProfile(event)}
       >
         <div className="profile-image-editor">
-          <div className="profile-image-preview">
-            {imagePreview || member.profileImage ? (
-              <Image
-                src={imagePreview || member.profileImage || ""}
-                alt="Profile preview"
-                width={96}
-                height={96}
-                unoptimized
-              />
-            ) : (
-              <span>
-                {member.name
-                  .split(/\s+/)
-                  .map((part) => part[0])
-                  .join("")
-                  .slice(0, 2)
-                  .toUpperCase()}
-              </span>
-            )}
-          </div>
+          <MemberAvatar
+            name={member.name}
+            src={imagePreview || member.profileImage}
+            size={88}
+            className="profile-image-preview"
+            alt="Profile image"
+          />
           <div className="profile-image-actions">
             <strong>Profile image</strong>
             <input
@@ -1938,10 +1900,13 @@ export function ProfilePage() {
               className="profile-image-input"
               type="file"
               accept="image/*"
+              disabled={busy}
               onChange={(event) => {
                 const file = event.currentTarget.files?.[0] || null;
-                setSelectedImage(file);
-                setImagePreview(file ? URL.createObjectURL(file) : "");
+                if (!file) return;
+                event.currentTarget.value = "";
+                setImagePreview(URL.createObjectURL(file));
+                void uploadProfileImage(file);
               }}
             />
             <button
@@ -1952,25 +1917,10 @@ export function ProfilePage() {
             >
               Choose image
             </button>
-            {selectedImage && (
-              <button
-                type="button"
-                className="profile-image-button profile-image-upload"
-                onClick={() => void uploadProfileImage()}
-                disabled={busy}
-              >
-                {busy ? "Uploading…" : "Upload image"}
-              </button>
-            )}
-            {member.profileImage && (
-              <button
-                type="button"
-                className="profile-image-remove"
-                onClick={() => void deleteProfileImage()}
-                disabled={busy}
-              >
-                Remove image
-              </button>
+            {imageAction === "upload" && (
+              <span role="status" aria-live="polite">
+                Uploading image…
+              </span>
             )}
           </div>
         </div>

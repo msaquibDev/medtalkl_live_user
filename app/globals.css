@@ -2808,6 +2808,22 @@ tbody td strong {
   align-items: center;
   gap: 20px;
 }
+.member-auth-loading {
+  display: block;
+  width: 140px;
+  height: 40px;
+  border-radius: 8px;
+  background: #edf2f2;
+  animation: member-auth-pulse 1.2s ease-in-out infinite alternate;
+}
+@keyframes member-auth-pulse {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
 .login-link {
   color: #34515b;
   text-decoration: none;
@@ -2879,7 +2895,7 @@ tbody td strong {
 }
 .member-nav .member-chip {
   height: auto;
-  border: 1px solid #e4ecea;
+  border: 0;
   border-radius: 30px;
   padding: 5px 10px 5px 5px;
 }
@@ -3972,16 +3988,29 @@ tbody td strong {
   display: grid;
   place-items: center;
   overflow: hidden;
-  border: 1px solid #dce7e4;
+  border: 0;
   border-radius: 50%;
   background: #e9f4fa;
   color: #07599f;
   font-size: 24px;
   font-weight: 700;
 }
-.profile-image-preview img {
+.member-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border: 0;
+  border-radius: 50%;
+  background: #e9f4fa;
+  color: #07599f;
+  font-weight: 800;
+}
+.member-avatar img {
   width: 100%;
   height: 100%;
+  display: block;
+  border-radius: 50%;
   object-fit: cover;
 }
 .profile-image-actions {
@@ -3998,19 +4027,12 @@ tbody td strong {
 .profile-image-input {
   display: none !important;
 }
-.profile-image-remove {
-  border: 0;
-  background: transparent;
-  color: #a64f4e;
-  font-size: 12px;
-  font-weight: 600;
-}
-.member-chip-avatar img {
-  width: 31px;
-  height: 31px;
-  display: block;
-  border-radius: 50%;
-  object-fit: cover;
+.profile-form input:disabled {
+  background: #f1f3f5;
+  color: #75818b;
+  -webkit-text-fill-color: #75818b;
+  cursor: not-allowed;
+  opacity: 1;
 }
 .profile-form .button {
   justify-self: start;
