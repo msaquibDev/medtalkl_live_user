@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -22,6 +22,12 @@ const OTP_SEND_TIMEOUT_MS = 15_000;
 
 export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedNext = searchParams.get("next");
+  const preservedNext =
+    requestedNext?.startsWith("/") && !requestedNext.startsWith("//")
+      ? `?next=${encodeURIComponent(requestedNext)}`
+      : "";
   const [target, setTarget] = useState("");
   const [sent, setSent] = useState(false);
   const [otpRequestState, setOtpRequestState] = useState<
@@ -323,11 +329,12 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
             ) : mode === "login" ? (
               <>
                 New to Medtalk Live?{" "}
-                <Link href="/register">Create an account</Link>
+                <Link href={`/register${preservedNext}`}>Create an account</Link>
               </>
             ) : (
               <>
-                Already have an account? <Link href="/login">Sign in</Link>
+                Already have an account?{" "}
+                <Link href={`/login${preservedNext}`}>Sign in</Link>
               </>
             )}
           </p>

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowDownToLine,
   ArrowLeft,
@@ -29,7 +29,11 @@ import {
   type ConferenceCategory,
 } from "@/lib/conference-time";
 import { load } from "@cashfreepayments/cashfree-js";
-import { getAccessToken } from "@/lib/user-auth";
+import {
+  currentUser,
+  getAccessToken,
+  memberFromUser,
+} from "@/lib/user-auth";
 import { useMemberSession } from "@/components/MemberComponents";
 import {
   createCashfreeOrder,
@@ -358,7 +362,16 @@ export function PublicConferenceListing() {
 export function PublicConferenceDetail() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { member, ready } = useMemberSession(true);
+  const search = useSearchParams();
+  const { member, ready, setMember } = useMemberSession(false);
+  const registrationIntent = search.get("register");
+  const requestedCoupon = search.get("coupon") || "";
+  const autoIntentHandled = useRef("");
+  const registrationActions = useRef<{
+    free: () => void;
+    restricted: (coupon: string) => void;
+    paid: () => void;
+  } | null>(null);
   const [registration, setRegistration] =
     useState<ConferenceRegistration | null>(null);
   const [registrationLoading, setRegistrationLoading] = useState(true);
@@ -493,18 +506,22 @@ export function PublicConferenceDetail() {
     };
   }, [id]);
 
-  async function ensureAuthenticated() {
-    if (!getAccessToken()) {
-      router.push(
-        `/login?next=${encodeURIComponent(`/member/conferences/${id}`)}`,
-      );
+  const ensureAuthenticated = useCallback(async (intent: string, coupon = "") => {
+    try {
+      const user = await currentUser();
+      setMember(memberFromUser(user));
+      return true;
+    } catch {
+      const returnParams = new URLSearchParams({ register: intent });
+      if (coupon) returnParams.set("coupon", coupon);
+      const returnUrl = `/member/conferences/${id}?${returnParams.toString()}`;
+      router.push(`/login?next=${encodeURIComponent(returnUrl)}`);
       return false;
     }
-    return true;
-  }
+  }, [id, router, setMember]);
 
-  async function handleFreeRegistration() {
-    if (!(await ensureAuthenticated()) || processing) return;
+  const handleFreeRegistration = useCallback(async () => {
+    if (processing || !(await ensureAuthenticated("free"))) return;
     setProcessing(true);
     setActionError("");
     setActionMessage("");
@@ -536,11 +553,12 @@ export function PublicConferenceDetail() {
     } finally {
       setProcessing(false);
     }
-  }
+  }, [ensureAuthenticated, id, processing]);
 
-  async function handleRestrictedRegistration() {
-    if (!(await ensureAuthenticated()) || processing) return;
-    const coupon = couponCode.trim();
+  const handleRestrictedRegistration = useCallback(async (couponInput?: string) => {
+    if (processing) return;
+    const coupon = (couponInput ?? couponCode).trim();
+    if (!(await ensureAuthenticated("restricted", coupon))) return;
     if (!coupon) {
       setActionError("Enter a coupon code.");
       return;
@@ -567,10 +585,10 @@ export function PublicConferenceDetail() {
     } finally {
       setProcessing(false);
     }
-  }
+  }, [couponCode, ensureAuthenticated, id, processing]);
 
-  async function handlePaidRegistration() {
-    if (!(await ensureAuthenticated()) || processing) return;
+  const handlePaidRegistration = useCallback(async () => {
+    if (processing || !(await ensureAuthenticated("paid"))) return;
     setProcessing(true);
     setActionError("");
     setActionMessage("");
@@ -628,7 +646,68 @@ export function PublicConferenceDetail() {
     } finally {
       setProcessing(false);
     }
-  }
+  }, [ensureAuthenticated, id, processing, registration]);
+
+  useEffect(() => {
+    registrationActions.current = {
+      free: () => void handleFreeRegistration(),
+      restricted: (coupon) => void handleRestrictedRegistration(coupon),
+      paid: () => void handlePaidRegistration(),
+    };
+    if (
+      !ready ||
+      !member ||
+      registrationLoading ||
+      !record ||
+      !registrationIntent
+    ) {
+      return;
+    }
+    const intentKey = `${id}:${registrationIntent}:${requestedCoupon}`;
+    if (autoIntentHandled.current === intentKey) return;
+    autoIntentHandled.current = intentKey;
+    router.replace(`/member/conferences/${id}`);
+    if (
+      registration?.registrationStatus === "Confirmed" &&
+      (registration.paymentStatus === "Success" ||
+        registration.paymentStatus === "NotRequired")
+    ) {
+      queueMicrotask(() => setActionMessage("You are already registered."));
+      return;
+    }
+    queueMicrotask(() => {
+      if (
+        registrationIntent === "free" &&
+        record.conferenceType === "Free"
+      ) {
+        registrationActions.current?.free();
+      } else if (
+        registrationIntent === "restricted" &&
+        record.conferenceType === "Restricted"
+      ) {
+        setCouponCode(requestedCoupon);
+        registrationActions.current?.restricted(requestedCoupon);
+      } else if (
+        registrationIntent === "paid" &&
+        record.conferenceType === "Paid"
+      ) {
+        registrationActions.current?.paid();
+      }
+    });
+  }, [
+    id,
+    member,
+    ready,
+    record,
+    registration,
+    registrationIntent,
+    registrationLoading,
+    requestedCoupon,
+    router,
+    handleFreeRegistration,
+    handlePaidRegistration,
+    handleRestrictedRegistration,
+  ]);
 
   const category = record ? conferenceCategory(record, now) : null;
   const conference = record ? toConferenceCard(record, category) : null;
@@ -747,7 +826,7 @@ export function PublicConferenceDetail() {
                 <button
                   className="button button-primary"
                   type="button"
-                  onClick={handleRestrictedRegistration}
+                  onClick={() => void handleRestrictedRegistration()}
                   disabled={processing}
                 >
                   {processing ? "Validating..." : "Validate & Register"}{" "}
