@@ -28,6 +28,17 @@ import {
   conferenceCategory,
   type ConferenceCategory,
 } from "@/lib/conference-time";
+import { load } from "@cashfreepayments/cashfree-js";
+import { getAccessToken } from "@/lib/user-auth";
+import { useMemberSession } from "@/components/MemberComponents";
+import {
+  createCashfreeOrder,
+  findExistingRegistration,
+  registerFreeOrRestricted,
+  validateConferenceCoupon,
+  verifyCashfreeOrder,
+  type ConferenceRegistration,
+} from "@/lib/conference-registration";
 
 const PAGE_SIZE = 12;
 const CATEGORIES: ConferenceCategory[] = ["Live", "Upcoming", "Past"];
@@ -346,6 +357,18 @@ export function PublicConferenceListing() {
 
 export function PublicConferenceDetail() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const { member, ready } = useMemberSession(true);
+  const [registration, setRegistration] =
+    useState<ConferenceRegistration | null>(null);
+  const [registrationLoading, setRegistrationLoading] = useState(true);
+  const [processing, setProcessing] = useState(false);
+  const [couponCode, setCouponCode] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [paymentStatus, setPaymentStatus] = useState<
+    "idle" | "pending" | "success" | "failed" | "cancelled"
+  >("idle");
   const [result, setResult] = useState<{
     id: string;
     record: PublicConference | null;
@@ -395,6 +418,217 @@ export function PublicConferenceDetail() {
     );
     return () => window.clearTimeout(timer);
   }, [record, now]);
+
+  useEffect(() => {
+    if (!ready) return;
+    let active = true;
+    if (!getAccessToken()) {
+      queueMicrotask(() => setRegistrationLoading(false));
+      return;
+    }
+    findExistingRegistration(id)
+      .then((existing) => {
+        if (active) setRegistration(existing);
+      })
+      .catch(() => {
+        if (active) setRegistration(null);
+      })
+      .finally(() => {
+        if (active) setRegistrationLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, ready, member]);
+
+  useEffect(() => {
+    if (!getAccessToken()) return;
+    const storedOrderId = sessionStorage.getItem("medtalk-cashfree-order");
+    const queryOrderId = new URLSearchParams(window.location.search).get(
+      "order_id",
+    );
+    const orderId = queryOrderId || storedOrderId;
+    if (!orderId) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (active) {
+        setProcessing(true);
+        setPaymentStatus("pending");
+      }
+    });
+    verifyCashfreeOrder(orderId)
+      .then(async (result) => {
+        if (!active) return;
+        if (result.type === "success") {
+          setRegistration(result.registration);
+          setPaymentStatus("success");
+          setActionMessage("Payment verified. Your registration is confirmed.");
+          sessionStorage.removeItem("medtalk-cashfree-order");
+          window.dispatchEvent(new Event("medtalk:learning-updated"));
+        } else if (result.type === "pending") {
+          setPaymentStatus("pending");
+          setActionMessage(
+            "Payment is pending. Please verify or retry after checkout completes.",
+          );
+        } else {
+          setPaymentStatus("failed");
+          setActionError(result.message);
+          sessionStorage.removeItem("medtalk-cashfree-order");
+        }
+      })
+      .catch((cause) => {
+        if (!active) return;
+        setPaymentStatus("failed");
+        setActionError(
+          cause instanceof Error
+            ? cause.message
+            : "Payment verification failed.",
+        );
+      })
+      .finally(() => {
+        if (active) setProcessing(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  async function ensureAuthenticated() {
+    if (!getAccessToken()) {
+      router.push(
+        `/login?next=${encodeURIComponent(`/member/conferences/${id}`)}`,
+      );
+      return false;
+    }
+    return true;
+  }
+
+  async function handleFreeRegistration() {
+    if (!(await ensureAuthenticated()) || processing) return;
+    setProcessing(true);
+    setActionError("");
+    setActionMessage("");
+    try {
+      const response = await registerFreeOrRestricted(id);
+      setRegistration(response.data);
+      setActionMessage("Registration confirmed.");
+      window.dispatchEvent(new Event("medtalk:learning-updated"));
+    } catch (cause) {
+      const message =
+        cause instanceof Error
+          ? cause.message
+          : "Could not complete registration.";
+      if (/already registered/i.test(message)) {
+        const existing = await findExistingRegistration(id).catch(() => null);
+        if (existing) {
+          setRegistration(existing);
+          setActionMessage(
+            existing.registrationStatus === "Confirmed"
+              ? "You are already registered."
+              : "Your existing registration is not confirmed.",
+          );
+        } else {
+          setActionError(message);
+        }
+      } else {
+        setActionError(message);
+      }
+    } finally {
+      setProcessing(false);
+    }
+  }
+
+  async function handleRestrictedRegistration() {
+    if (!(await ensureAuthenticated()) || processing) return;
+    const coupon = couponCode.trim();
+    if (!coupon) {
+      setActionError("Enter a coupon code.");
+      return;
+    }
+    setProcessing(true);
+    setActionError("");
+    setActionMessage("");
+    try {
+      await validateConferenceCoupon(id, coupon);
+      const response = await registerFreeOrRestricted(id, coupon);
+      setRegistration(response.data);
+      setActionMessage("Coupon accepted. Registration confirmed.");
+      window.dispatchEvent(new Event("medtalk:learning-updated"));
+    } catch (cause) {
+      const message =
+        cause instanceof Error
+          ? cause.message
+          : "Coupon or registration failed.";
+      if (/already registered/i.test(message)) {
+        const existing = await findExistingRegistration(id).catch(() => null);
+        if (existing) setRegistration(existing);
+      }
+      setActionError(message);
+    } finally {
+      setProcessing(false);
+    }
+  }
+
+  async function handlePaidRegistration() {
+    if (!(await ensureAuthenticated()) || processing) return;
+    setProcessing(true);
+    setActionError("");
+    setActionMessage("");
+    try {
+      if (
+        registration?.registrationStatus === "Confirmed" &&
+        registration.paymentStatus === "Success"
+      ) {
+        setActionMessage("You are already registered and paid.");
+        return;
+      }
+      const order = await createCashfreeOrder(id);
+      sessionStorage.setItem("medtalk-cashfree-order", order.orderId);
+      sessionStorage.setItem(
+        "medtalk-cashfree-registration",
+        order.registrationId,
+      );
+      const cashfree = await load({
+        mode:
+          process.env.NEXT_PUBLIC_CASHFREE_MODE === "production"
+            ? "production"
+            : "sandbox",
+      });
+      if (!cashfree) throw new Error("Cashfree Checkout did not initialize.");
+      await cashfree.checkout({
+        paymentSessionId: order.paymentSessionId,
+        redirectTarget: "_self",
+      });
+    } catch (cause) {
+      const message =
+        cause instanceof Error ? cause.message : "Could not start payment.";
+      if (/already|exists|payment is completed/i.test(message)) {
+        const existing = await findExistingRegistration(id).catch(() => null);
+        if (
+          existing?.registrationStatus === "Confirmed" &&
+          existing.paymentStatus === "Success"
+        ) {
+          setRegistration(existing);
+          setActionMessage("You are already registered and paid.");
+          setActionError("");
+        } else if (existing?.cashfreeOrderId) {
+          sessionStorage.setItem(
+            "medtalk-cashfree-order",
+            existing.cashfreeOrderId,
+          );
+          setActionMessage(
+            "An active or existing payment was found. Verify it before starting another payment.",
+          );
+        } else {
+          setActionError(message);
+        }
+      } else {
+        setActionError(message);
+      }
+    } finally {
+      setProcessing(false);
+    }
+  }
 
   const category = record ? conferenceCategory(record, now) : null;
   const conference = record ? toConferenceCard(record, category) : null;
@@ -460,7 +694,10 @@ export function PublicConferenceDetail() {
             </p>
             {conference.type === "Paid" && conference.amount !== "Free" && (
               <p className="conference-detail-amount">
-                Amount: {conference.amount}
+                Amount: ₹
+                {typeof record?.amount === "number"
+                  ? record.amount.toLocaleString("en-IN")
+                  : conference.amount}
               </p>
             )}
             {conference.details && (
@@ -479,17 +716,82 @@ export function PublicConferenceDetail() {
                 <ArrowDownToLine size={16} /> Download brochure
               </a>
             )}
-            {conference.type === "Paid" && (
-              <Link
+            {registrationLoading ? (
+              <button
                 className="button button-primary public-conference-purchase"
-                href={`/member/checkout/conference/${conference.id}`}
+                type="button"
+                disabled
               >
-                Purchase registration <ArrowRight size={16} />
-              </Link>
+                Checking registration...
+              </button>
+            ) : registration?.registrationStatus === "Confirmed" &&
+              (registration.paymentStatus === "Success" ||
+                registration.paymentStatus === "NotRequired") ? (
+              <div className="conference-paywall">
+                <strong>Already registered</strong>
+                <span>Your conference access is confirmed.</span>
+                <Link className="button button-primary" href="/member/learning">
+                  Open My Learning <ArrowRight size={16} />
+                </Link>
+              </div>
+            ) : conference.type === "Restricted" ? (
+              <div className="conference-paywall">
+                <label htmlFor="conference-coupon">Coupon code</label>
+                <input
+                  id="conference-coupon"
+                  value={couponCode}
+                  onChange={(event) => setCouponCode(event.target.value)}
+                  placeholder="Enter your coupon code"
+                  disabled={processing}
+                />
+                <button
+                  className="button button-primary"
+                  type="button"
+                  onClick={handleRestrictedRegistration}
+                  disabled={processing}
+                >
+                  {processing ? "Validating..." : "Validate & Register"}{" "}
+                  <ArrowRight size={16} />
+                </button>
+              </div>
+            ) : conference.type === "Free" ? (
+              <button
+                className="button button-primary public-conference-purchase"
+                type="button"
+                onClick={handleFreeRegistration}
+                disabled={processing}
+              >
+                {processing ? "Registering..." : "Register for free"}{" "}
+                <ArrowRight size={16} />
+              </button>
+            ) : (
+              <button
+                className="button button-primary public-conference-purchase"
+                type="button"
+                onClick={handlePaidRegistration}
+                disabled={processing || paymentStatus === "pending"}
+              >
+                {processing
+                  ? "Processing..."
+                  : paymentStatus === "pending"
+                    ? "Payment pending"
+                    : `Register & Pay ₹${typeof record?.amount === "number" ? record.amount.toLocaleString("en-IN") : "0"}`}{" "}
+                <ArrowRight size={16} />
+              </button>
             )}
-            <p className="conference-timezone-note">
+            {actionMessage && (
+              <p className="conference-action-success" role="status">
+                {actionMessage}
+              </p>
+            )}
+            {actionError && (
+              <p className="conference-action-error" role="alert">
+                {actionError}
+              </p>
+            )}
+            {/* <p className="conference-timezone-note">
               Times are shown in 24-hour format.
-            </p>
+            </p> */}
           </div>
         </article>
       ) : (

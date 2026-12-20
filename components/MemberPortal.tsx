@@ -45,6 +45,11 @@ import {
   VideoCard,
 } from "@/components/MemberComponents";
 import { ConferenceHighlights } from "@/components/PublicConferencePages";
+import {
+  conferenceIdFromRegistration,
+  fetchMyRegistrations,
+  type ConferenceRegistration,
+} from "@/lib/conference-registration";
 
 const MEMBERS_KEY = "meditalk-members";
 
@@ -1648,55 +1653,117 @@ export function DemoCheckoutPage() {
 }
 
 export function LearningPage() {
-  const { conferences, faculty, videos } = useCatalog();
   const { member } = useMemberGuard();
-  const purchased = usePurchasedLearning(member?.email);
-  const learningVideos = featuredFacultyVideos(videos, faculty).filter(
-    (video) => purchased.videoIds.includes(video.id),
-  );
-  const learningConferences = allLearningConferences(conferences).filter(
-    (conference) => purchased.conferenceIds.includes(conference.id),
-  );
-  const hasLearning =
-    learningVideos.length > 0 || learningConferences.length > 0;
+  const [registrations, setRegistrations] = useState<ConferenceRegistration[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [hallsByConference, setHallsByConference] = useState<
+    Record<string, { _id: string; hallName: string; streamLink: string; status: string }[]>
+  >({});
+
+  useEffect(() => {
+    if (!member) return;
+    let active = true;
+    fetchMyRegistrations()
+      .then(async (items) => {
+        if (!active) return;
+        const unlocked = items.filter(
+          (item) =>
+            item.registrationStatus === "Confirmed" &&
+            (item.paymentStatus === "Success" || item.paymentStatus === "NotRequired"),
+        );
+        setRegistrations(unlocked);
+        await Promise.all(
+          unlocked.map(async (registration) => {
+            const conferenceId = conferenceIdFromRegistration(registration);
+            try {
+              const response = await userApi<{
+                success: boolean;
+                data: { _id: string; hallName: string; streamLink: string; status: string }[];
+              }>(
+                `/conferences/${encodeURIComponent(conferenceId)}/halls/active/all`,
+                {},
+                true,
+              );
+              if (active) {
+                setHallsByConference((current) => ({
+                  ...current,
+                  [conferenceId]: Array.isArray(response.data) ? response.data.filter((hall) => hall.status === "Active") : [],
+                }));
+              }
+            } catch {
+              if (active) {
+                setHallsByConference((current) => ({ ...current, [conferenceId]: [] }));
+              }
+            }
+          }),
+        );
+      })
+      .catch((cause) => {
+        if (active) setError(cause instanceof Error ? cause.message : "Could not load My Learning.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [member]);
+
+  const hasLearning = registrations.length > 0;
   return (
     <MemberPageFrame
       title="My learning"
-      intro="Your purchased faculty videos and conferences, ready to continue."
+      intro="Your confirmed conference registrations and hall-wise videos."
       active="learning"
     >
-      {learningConferences.length > 0 && (
-        <section className="member-section">
-          <SectionHeading title="Purchased Conferences" />
-          <div className="conference-grid">
-            {learningConferences.map((conference) => (
-              <ConferenceCard
-                key={conference.id}
-                conference={conference}
-                action="view"
+      {loading ? (
+        <div className="member-loading" aria-label="Loading My Learning" />
+      ) : error ? (
+        <div className="empty-note" role="alert">{error}</div>
+      ) : hasLearning ? (
+        registrations.map((registration) => {
+          const conferenceId = conferenceIdFromRegistration(registration);
+          const conference =
+            typeof registration.conferenceId === "object"
+              ? registration.conferenceId
+              : null;
+          const halls = hallsByConference[conferenceId] || [];
+          return (
+            <section className="member-section" key={registration._id}>
+              <SectionHeading
+                title={conference?.conferenceName || "Confirmed Conference"}
+                href={`/member/conferences/${conferenceId}`}
+                link="View conference"
               />
-            ))}
-          </div>
-        </section>
-      )}
-      {learningVideos.length > 0 && (
-        <section className="member-section">
-          <SectionHeading title="Purchased Faculty Videos" />
-          <div className="learning-grid">
-            {learningVideos.map((video) => (
-              <VideoCard
-                key={video.id}
-                video={video}
-                faculty={videoFaculty(video, faculty)}
-                purchased
-              />
-            ))}
-          </div>
-        </section>
-      )}
-      {!hasLearning && (
+              {halls.length > 0 ? (
+                <div className="learning-grid">
+                  {halls.map((hall) => (
+                    <article className="learning-card" key={hall._id}>
+                      <div className="learning-card-body">
+                        <span className="eyebrow">CONFERENCE HALL</span>
+                        <h3>{hall.hallName}</h3>
+                        <a
+                          className="button button-primary"
+                          href={hall.streamLink}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Open Hall <ArrowRight size={15} />
+                        </a>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className="empty-note">No active halls are available for this conference yet.</div>
+              )}
+            </section>
+          );
+        })
+      ) : (
         <div className="empty-note">
-          Your learning library is ready for its first video or conference.
+          Confirm a free, restricted, or successfully paid conference to unlock its halls here.
         </div>
       )}
     </MemberPageFrame>

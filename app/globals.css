@@ -6220,6 +6220,13 @@ html {
 .conference-detail-copy {
   padding: 28px 32px 34px;
 }
+.conference-detail-copy > .button {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 14px 0 0;
+}
 .conference-detail-copy h2 {
   margin: 18px 0;
   color: #1b3d46;
@@ -7003,4 +7010,57 @@ html {
     padding: 0 10px;
     text-align: left;
   }
+}
+
+.conference-paywall input,
+.conference-paywall label {
+  display: block;
+  width: 100%;
+}
+
+.conference-paywall input {
+  min-height: 44px;
+  box-sizing: border-box;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid #c9d8d4;
+  border-radius: 8px;
+  background: #fff;
+  color: #183a35;
+  text-transform: uppercase;
+}
+
+.conference-action-success,
+.conference-action-error {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+
+.conference-action-success {
+  background: #e9f7f2;
+  color: #08705e;
+}
+
+.conference-action-error {
+  background: #fff0ed;
+  color: #a23a2a;
+}
+
+.learning-card {
+  overflow: hidden;
+  border: 1px solid #dfe7e4;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.learning-card-body {
+  display: flex;
+  min-height: 150px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px;
 }
