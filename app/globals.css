@@ -7064,3 +7064,73 @@ html {
   gap: 14px;
   padding: 18px;
 }
+
+.payment-result-card {
+  display: flex;
+  max-width: 720px;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 24px auto;
+  padding: 36px 28px;
+  border: 1px solid #dfe7e4;
+  border-radius: 18px;
+  background: #fff;
+  text-align: center;
+}
+
+.payment-result-card > svg {
+  color: #647a76;
+}
+
+.payment-result-success > svg {
+  color: #078271;
+}
+
+.payment-result-failed > svg {
+  color: #a23a2a;
+}
+
+.payment-result-pending > svg {
+  color: #a5751e;
+}
+
+.payment-result-card h2,
+.payment-result-card p {
+  margin: 0;
+}
+
+.payment-result-card p {
+  max-width: 560px;
+  color: #607875;
+  line-height: 1.6;
+}
+
+.payment-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.payment-spin {
+  animation: payment-spin 1s linear infinite;
+}
+
+@keyframes payment-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 520px) {
+  .payment-result-card {
+    padding: 28px 18px;
+  }
+
+  .payment-result-actions,
+  .payment-result-actions .button {
+    width: 100%;
+  }
+}

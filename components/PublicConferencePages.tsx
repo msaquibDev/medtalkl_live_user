@@ -606,6 +606,7 @@ export function PublicConferenceDetail() {
         "medtalk-cashfree-registration",
         order.registrationId,
       );
+      sessionStorage.setItem("medtalk-cashfree-conference", id);
       const cashfree = await load({
         mode:
           process.env.NEXT_PUBLIC_CASHFREE_MODE === "production"

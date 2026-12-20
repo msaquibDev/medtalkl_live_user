@@ -66,20 +66,54 @@ export async function verifyCashfreeOrder(orderId: string) {
     { method: "POST", body: JSON.stringify({ orderId }) },
     true,
   );
-  if ("registrationStatus" in response.data && "paymentStatus" in response.data) {
-    const data = response.data as { orderId: string; orderStatus: string; registrationStatus: ConferenceRegistrationStatus; paymentStatus: PaymentStatus };
-    return { type: "pending" as const, ...data };
+  if ("_id" in response.data) {
+    const registration = response.data as ConferenceRegistration;
+    if (
+      registration.registrationStatus === "Confirmed" &&
+      registration.paymentStatus === "Success"
+    ) {
+      return { type: "success" as const, registration };
+    }
+    if (
+      registration.registrationStatus === "PaymentFailed" ||
+      registration.registrationStatus === "Cancelled" ||
+      registration.paymentStatus === "Failed"
+    ) {
+      return { type: "failed" as const, message: response.message, registration };
+    }
+    return {
+      type: "pending" as const,
+      orderId,
+      orderStatus: "ACTIVE",
+      registrationStatus: registration.registrationStatus,
+      paymentStatus: registration.paymentStatus,
+      registration,
+    };
   }
-  const registration = response.data as ConferenceRegistration;
-  if (registration.registrationStatus === "Confirmed" && registration.paymentStatus === "Success") {
-    return { type: "success" as const, registration };
+  const data = response.data as {
+    orderId: string;
+    orderStatus: string;
+    registrationStatus: ConferenceRegistrationStatus;
+    paymentStatus: PaymentStatus;
+  };
+  if (
+    data.registrationStatus === "PaymentFailed" ||
+    data.registrationStatus === "Cancelled" ||
+    data.paymentStatus === "Failed"
+  ) {
+    return { type: "failed" as const, message: response.message };
   }
-  return { type: "failed" as const, message: response.message };
+  return { type: "pending" as const, ...data };
 }
 export async function getPaymentStatus(registrationId: string) {
   return userApi<{
     success: boolean;
     message: string;
-    data: { registrationId: string; registrationStatus: ConferenceRegistrationStatus; paymentStatus: PaymentStatus };
+    data: {
+      registrationId: string;
+      conferenceId?: string;
+      registrationStatus: ConferenceRegistrationStatus;
+      paymentStatus: PaymentStatus;
+    };
   }>(`/payments/${encodeURIComponent(registrationId)}`, {}, true);
 }
