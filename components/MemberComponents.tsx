@@ -8,7 +8,6 @@ import {
   ArrowDownToLine,
   ArrowRight,
   CalendarDays,
-  Clock3,
   MapPin,
   Play,
   Stethoscope,
@@ -126,7 +125,6 @@ export function ConferenceCard({
   action?: "register" | "dashboard" | "view";
   purchased?: boolean;
 }) {
-  const [date, time] = conference.start.split("|").map((part) => part.trim());
   const buttonText =
     action === "view"
       ? conference.status === "Recorded" ? "View recording" : "View conference"
@@ -157,8 +155,11 @@ export function ConferenceCard({
         <div className="conference-title-row">
           <h3>{conference.name}</h3>
         </div>
-        <p className="info-line"><CalendarDays />{date}{conference.end ? ` – ${conference.end.split("|")[0].trim()}` : ""}</p>
-        <p className="info-line"><Clock3 />{time || "Time to be announced"}</p>
+        <p className="info-line">
+          <CalendarDays />
+          {conference.start}
+          {conference.end ? ` – ${conference.end}` : ""}
+        </p>
         <p className="info-line"><MapPin />{conference.venue}</p>
         {conference.agenda ? (
           <a className="agenda-link" href={conference.agenda} target="_blank" rel="noreferrer" download>

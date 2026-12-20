@@ -88,7 +88,7 @@ export const initialConferences: Conference[] = [
   {
     id: 1,
     name: "Advances in Uro-Oncology 2026",
-    start: "Oct 18, 2026 | 09:00 AM",
+    start: "18 Oct 2026 | 09:00",
     venue: "Taj Palace, New Delhi",
     banner: "/conference-placeholder.svg",
     speciality: "Uro-Oncology",
@@ -100,7 +100,7 @@ export const initialConferences: Conference[] = [
   {
     id: 2,
     name: "Endourology Masterclass",
-    start: "Oct 12, 2026 | 10:30 AM",
+    start: "12 Oct 2026 | 10:30",
     venue: "Online | Meditalk Live",
     banner: "/conference-placeholder.svg",
     speciality: "Endourology",
@@ -112,7 +112,7 @@ export const initialConferences: Conference[] = [
   {
     id: 3,
     name: "Urology Update 2025",
-    start: "Dec 08, 2025 | 09:00 AM",
+    start: "08 Dec 2025 | 09:00",
     venue: "ITC Grand Chola, Chennai",
     banner: "/conference-placeholder.svg",
     speciality: "General Urology",

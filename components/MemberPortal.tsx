@@ -265,8 +265,8 @@ function padConferences(
       name: examples[index % examples.length],
       start:
         status === "Live"
-          ? "Oct 06, 2026 | 02:00 PM"
-          : `Oct ${18 + index}, 2026 | 09:00 AM`,
+          ? "06 Oct 2026 | 14:00"
+          : `${18 + index} Oct 2026 | 09:00`,
       venue: index % 2 ? "Online" : "AIG Hospitals, Hyderabad",
       banner: "/conference-placeholder.svg",
       speciality: [
@@ -334,7 +334,7 @@ const DUMMY_HALL_SESSIONS: {
     day: "Day 1",
     title: "Meril Mizzo Endo 4000 Surgical Robotic Case Series",
     type: "Presentation",
-    time: "01:00 PM – 01:30 PM",
+    time: "13:00 – 13:30",
     length: "30 min",
     videoUrl:
       "https://usi-video.s3.eu-west-3.amazonaws.com/usicon2026/Hall%20B/Day1/ROBOTIC%20SURGERY%20-%20MIZZO/2026-01-29%2014-05-03.mp4",
@@ -1092,9 +1092,6 @@ export function ConferenceDetail() {
     conferences.find((item) => item.id === Number(id)) ||
     featuredConferences(conferences).find((item) => item.id === Number(id));
   const purchased = usePurchasedLearning(member?.email);
-  const [date, time] = conference
-    ? conference.start.split("|").map((part: string) => part.trim())
-    : [];
   const hasAccess = Boolean(
     conference &&
     (conference.type === "Free" ||
@@ -1106,7 +1103,9 @@ export function ConferenceDetail() {
       title={conference?.name || "Conference Details"}
       intro={
         conference
-          ? `${conference.status} · ${date || "Date to be announced"}`
+          ? `${conference.status} · ${conference.start || "Date to be announced"}${
+              conference.end ? ` – ${conference.end}` : ""
+            }`
           : "Conference details"
       }
       active="conferences"
@@ -1142,8 +1141,8 @@ export function ConferenceDetail() {
               </div>
               <h2>{conference.name}</h2>
               <p>
-                <CalendarDays /> {date || "Date to be announced"}
-                {time ? ` · ${time}` : ""}
+                <CalendarDays /> {conference.start || "Date to be announced"}
+                {conference.end ? ` – ${conference.end}` : ""}
               </p>
               <p>
                 <MapPin /> {conference.venue || "Venue to be announced"}

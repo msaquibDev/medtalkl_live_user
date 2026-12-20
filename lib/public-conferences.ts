@@ -1,6 +1,7 @@
 import { userApi } from "@/lib/user-auth";
 import type { ConferenceCardItem } from "@/lib/catalog/model";
 import type { ConferenceCategory } from "@/lib/conference-time";
+import { formatDateTime } from "@/lib/date-time";
 
 export { conferenceCategory } from "@/lib/conference-time";
 
@@ -29,23 +30,6 @@ export type PublicConferenceResponse = {
   pagination?: { totalPages?: number };
 };
 
-function formatDateTime(value?: string) {
-  if (!value || !Number.isFinite(Date.parse(value))) return null;
-  const date = new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(value));
-  const time = new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  }).format(new Date(value));
-  return `${date} | ${time}`;
-}
-
 export function toConferenceCard(
   item: PublicConference,
   category: ConferenceCategory | null,
@@ -59,8 +43,8 @@ export function toConferenceCard(
     id: item.id || item._id,
     apiId: item.id || item._id,
     name: item.conferenceName,
-    start: start ? `${start} IST` : "Date to be announced",
-    end: end ? `${end} IST` : undefined,
+    start: start || "Date to be announced",
+    end: end || undefined,
     venue: item.venue || "Venue to be announced",
     banner: item.banner || item.image,
     agenda: item.brochureUpload,

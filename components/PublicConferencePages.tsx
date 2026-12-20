@@ -262,7 +262,7 @@ export function PublicConferenceListing() {
   return (
     <PublicMemberPageFrame
       title={`${status} conferences`}
-      intro="Explore medical meetings using their published schedule. Conference timing is shown in India Standard Time."
+      intro="Explore medical meetings using their published schedule. Times are shown in 24-hour format."
       active="conferences"
     >
       <form className="conference-search" role="search" onSubmit={submitSearch}>
@@ -407,7 +407,9 @@ export function PublicConferenceDetail() {
       }
       intro={
         conference
-          ? `${category || "Schedule unavailable"} · ${conference.start}`
+          ? `${category || "Schedule unavailable"} · ${conference.start}${
+              conference.end ? ` – ${conference.end}` : ""
+            }`
           : undefined
       }
       active="conferences"
@@ -486,7 +488,7 @@ export function PublicConferenceDetail() {
               </Link>
             )}
             <p className="conference-timezone-note">
-              Schedule displayed in India Standard Time (IST).
+              Times are shown in 24-hour format.
             </p>
           </div>
         </article>
