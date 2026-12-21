@@ -73,6 +73,26 @@ export async function createCashfreeOrder(conferenceId: string) {
   return response.data;
 }
 export async function verifyCashfreeOrder(orderId: string) {
+  const pendingVerification = cashfreeVerifications.get(orderId);
+  if (pendingVerification) return pendingVerification;
+
+  const request = requestCashfreeOrderVerification(orderId);
+  cashfreeVerifications.set(orderId, request);
+  try {
+    return await request;
+  } finally {
+    if (cashfreeVerifications.get(orderId) === request) {
+      cashfreeVerifications.delete(orderId);
+    }
+  }
+}
+
+const cashfreeVerifications = new Map<
+  string,
+  ReturnType<typeof requestCashfreeOrderVerification>
+>();
+
+async function requestCashfreeOrderVerification(orderId: string) {
   const response = await userApi<{
     success: boolean;
     message: string;
@@ -94,7 +114,6 @@ export async function verifyCashfreeOrder(orderId: string) {
     }
     if (
       registration.registrationStatus === "PaymentFailed" ||
-      registration.registrationStatus === "Cancelled" ||
       registration.paymentStatus === "Failed"
     ) {
       return { type: "failed" as const, message: response.message, registration };
@@ -116,7 +135,6 @@ export async function verifyCashfreeOrder(orderId: string) {
   };
   if (
     data.registrationStatus === "PaymentFailed" ||
-    data.registrationStatus === "Cancelled" ||
     data.paymentStatus === "Failed"
   ) {
     return { type: "failed" as const, message: response.message };

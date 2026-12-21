@@ -23,7 +23,7 @@ import {
 } from "@/lib/conference-registration";
 import { currentUser, getAccessToken } from "@/lib/user-auth";
 
-type ResultPage = "success" | "pending" | "failed";
+type ResultPage = "return" | "success" | "pending" | "failed";
 type ResultState = "processing" | "success" | "pending" | "failed" | "error";
 
 const ORDER_KEY = "medtalk-cashfree-order";
@@ -61,9 +61,9 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
   useEffect(() => {
     if (!ready || !member) return;
     const orderId =
-      queryOrderId ||
-      sessionStorage.getItem(ORDER_KEY) ||
-      "";
+      page === "return"
+        ? queryOrderId
+        : queryOrderId || sessionStorage.getItem(ORDER_KEY) || "";
     const registrationId =
       queryRegistrationId || sessionStorage.getItem(REGISTRATION_KEY) || "";
     if (!orderId) {
@@ -94,7 +94,7 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
         sessionStorage.setItem(CONFERENCE_KEY, conferenceId);
         window.dispatchEvent(new Event("medtalk:learning-updated"));
         setState("success");
-        if (page !== "success") {
+        if (page !== "success" && page !== "return") {
           router.replace(
             `/payment/success?order_id=${encodeURIComponent(orderId)}&registrationId=${encodeURIComponent(verified.registration._id)}&conferenceId=${encodeURIComponent(conferenceId)}`,
           );
@@ -111,7 +111,7 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
         }
         setState("failed");
         setMessage(verified.message || "Cashfree confirmed that this payment failed.");
-        if (page !== "failed") {
+        if (page !== "failed" && page !== "return") {
           const regId = verified.registration?._id || registrationId;
           const conferenceId = relatedId(verified.registration || null, queryConferenceId);
           router.replace(resultHref("failed", orderId, regId, conferenceId));
@@ -144,6 +144,7 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
             );
           }
         }
+        let statusLookupFailed = false;
         if (regId) {
           try {
             const payment = await getPaymentStatus(regId);
@@ -153,7 +154,7 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
               payment.data.paymentStatus === "Success"
             ) {
               setState("success");
-              if (page !== "success") {
+              if (page !== "success" && page !== "return") {
                 router.replace(
                   resultHref(
                     "success",
@@ -167,11 +168,10 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
             }
             if (
               payment.data.registrationStatus === "PaymentFailed" ||
-              payment.data.registrationStatus === "Cancelled" ||
               payment.data.paymentStatus === "Failed"
             ) {
               setState("failed");
-              if (page !== "failed") {
+              if (page !== "failed" && page !== "return") {
                 router.replace(
                   resultHref("failed", orderId, regId, payment.data.conferenceId || queryConferenceId),
                 );
@@ -180,12 +180,17 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
             }
           } catch {
             if (!active) return;
+            statusLookupFailed = true;
           }
         }
         setState("pending");
-        setMessage("Cashfree has not confirmed payment yet. You can check again shortly.");
-        if (page !== "pending") {
-          router.replace(resultHref("pending", orderId, registrationId, queryConferenceId));
+        setMessage(
+          statusLookupFailed
+            ? "Cashfree has not confirmed payment yet, and the registration status could not be refreshed. You can check again shortly."
+            : "Cashfree has not confirmed payment yet. You can check again shortly.",
+        );
+        if (page !== "pending" && page !== "return") {
+          router.replace(resultHref("pending", orderId, regId, queryConferenceId));
         }
       }
     }
