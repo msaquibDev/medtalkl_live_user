@@ -25,7 +25,6 @@ import type {
   Member,
 } from "@/lib/catalog/model";
 import { formatDateTime } from "@/lib/date-time";
-import { conferenceCategory } from "@/lib/conference-time";
 import { promotionalConferences } from "@/lib/promotionalConferences";
 import { FormDropdown } from "@/components/FormDropdown";
 import { MEMBER_SESSION_KEY } from "@/components/MemberSession";
@@ -167,12 +166,13 @@ function useConfirmedConferenceRegistrations(member: Member | null) {
             key,
             registrations: [],
             loading: false,
-            error: cause instanceof Error
-              ? cause.message
-              : "Could not load your conference registrations.",
+            error:
+              cause instanceof Error
+                ? cause.message
+                : "Could not load your conference registrations.",
           });
         }
-      })
+      });
     return () => {
       active = false;
     };
@@ -1013,14 +1013,14 @@ export function MemberDashboard() {
           </div>
         ) : (
           <div className="conference-grid">
-          {registeredConferences.registrations.map((registration) => (
-            <ConferenceCard
-              key={registration._id}
-              conference={conferenceCardFromRegistration(registration)}
-              action="view"
-              href={`/member/learning/conferences/${encodeURIComponent(conferenceIdFromRegistration(registration))}`}
-            />
-          ))}
+            {registeredConferences.registrations.map((registration) => (
+              <ConferenceCard
+                key={registration._id}
+                conference={conferenceCardFromRegistration(registration)}
+                action="view"
+                href={`/member/learning/conferences/${encodeURIComponent(conferenceIdFromRegistration(registration))}`}
+              />
+            ))}
           </div>
         )}
         <div className="learning-grid">
@@ -1038,10 +1038,10 @@ export function MemberDashboard() {
           !registeredConferences.loading &&
           !registeredConferences.error &&
           registeredConferences.registrations.length === 0 && (
-          <div className="empty-note">
-            Your learning library is ready for its first video or conference.
-          </div>
-        )}
+            <div className="empty-note">
+              Your learning library is ready for its first video or conference.
+            </div>
+          )}
       </section>
       <section className="member-section">
         <SectionHeading
@@ -1704,11 +1704,8 @@ export function LearningPage() {
   const { faculty, videos } = useCatalog();
   const { member } = useMemberGuard();
   const purchased = usePurchasedLearning(member?.email);
-  const {
-    registrations,
-    loading,
-    error,
-  } = useConfirmedConferenceRegistrations(member);
+  const { registrations, loading, error } =
+    useConfirmedConferenceRegistrations(member);
   const learningVideos = featuredFacultyVideos(videos, faculty).filter(
     (video) => purchased.videoIds.includes(video.id),
   );
@@ -1723,7 +1720,11 @@ export function LearningPage() {
         <ConferenceGridSkeleton />
       ) : (
         <>
-          {error && <div className="empty-note" role="alert">{error}</div>}
+          {error && (
+            <div className="empty-note" role="alert">
+              {error}
+            </div>
+          )}
           {!error && registrations.length > 0 && (
             <section className="member-section">
               <SectionHeading title="Registered conferences" />
@@ -1756,7 +1757,8 @@ export function LearningPage() {
           )}
           {!error && !hasLearning && (
             <div className="empty-note">
-              Confirm a free, restricted, or successfully paid conference to see it in My Learning.
+              Confirm a free, restricted, or successfully paid conference to see
+              it in My Learning.
             </div>
           )}
         </>
@@ -1774,12 +1776,6 @@ function conferenceCardFromRegistration(
       : null;
   const startDateTime = conference?.startDateTime;
   const endDateTime = conference?.endDateTime;
-  const category = conferenceCategory(
-    { startDateTime, endDateTime },
-    Date.now(),
-  );
-  const status =
-    category === "Past" ? "Recorded" : category || "Unknown";
   const id = conference?._id || conferenceIdFromRegistration(registration);
 
   return {
@@ -1790,6 +1786,7 @@ function conferenceCardFromRegistration(
     end: formatDateTime(endDateTime) || undefined,
     venue: conference?.venue || "Venue to be announced",
     banner: conference?.banner || conference?.image || undefined,
+    category: conference?.category || undefined,
     speciality: undefined,
     amount:
       conference?.amount == null
@@ -1798,7 +1795,7 @@ function conferenceCardFromRegistration(
           : `INR ${registration.amount}`
         : `INR ${conference.amount}`,
     type: conference?.conferenceType || registration.conferenceType,
-    status,
+    status: conference?.status || conference?.dynamicStatus || "Unknown",
     attendees: 0,
   };
 }
@@ -1887,9 +1884,7 @@ export function ProfilePage() {
       if (result.success !== true)
         throw new Error(result.message || "Could not update your profile.");
       const updatedUser = userFrom(result);
-      const responseMember = updatedUser
-        ? memberFromUser(updatedUser)
-        : null;
+      const responseMember = updatedUser ? memberFromUser(updatedUser) : null;
       const selectedSpeciality = specialityOptions.find(
         (option) => option.value === body.specialityId,
       )?.label;
@@ -2082,7 +2077,11 @@ export function ProfilePage() {
         <label>
           Speciality*
           {specialitiesLoading ? (
-            <Skeleton className="profile-input-skeleton" role="status" aria-label="Loading specialities" />
+            <Skeleton
+              className="profile-input-skeleton"
+              role="status"
+              aria-label="Loading specialities"
+            />
           ) : (
             <FormDropdown
               name="specialityId"

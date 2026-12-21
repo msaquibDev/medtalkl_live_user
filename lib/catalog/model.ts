@@ -5,6 +5,7 @@ export type Conference = {
   end?: string;
   venue: string;
   banner?: string;
+  category?: string;
   agenda?: string;
   accessLink?: string;
   speciality?: string;

@@ -11,6 +11,9 @@ export type ConferenceRegistration = {
   conferenceId: string | {
     _id: string;
     conferenceName?: string;
+    status?: "Upcoming" | "Live" | "Past" | "Recorded" | "Unknown";
+    dynamicStatus?: "Upcoming" | "Live" | "Past" | "Recorded" | null;
+    category?: string | null;
     startDateTime?: string;
     endDateTime?: string;
     venue?: string;
