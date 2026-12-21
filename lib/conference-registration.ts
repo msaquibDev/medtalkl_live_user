@@ -8,7 +8,17 @@ export type ConferenceRegistrationStatus =
 export type PaymentStatus = "NotRequired" | "Pending" | "Success" | "Failed";
 export type ConferenceRegistration = {
   _id: string;
-  conferenceId: string | { _id: string; conferenceName?: string; conferenceType?: "Paid" | "Free" | "Restricted"; amount?: number; banner?: string | null; image?: string | null };
+  conferenceId: string | {
+    _id: string;
+    conferenceName?: string;
+    startDateTime?: string;
+    endDateTime?: string;
+    venue?: string;
+    conferenceType?: "Paid" | "Free" | "Restricted";
+    amount?: number;
+    banner?: string | null;
+    image?: string | null;
+  };
   conferenceType: "Paid" | "Free" | "Restricted";
   registrationStatus: ConferenceRegistrationStatus;
   paymentStatus: PaymentStatus;
@@ -23,6 +33,11 @@ export type CashfreeOrderResponse = { success: boolean; message: string; data: C
 
 export function conferenceIdFromRegistration(registration: ConferenceRegistration) {
   return typeof registration.conferenceId === "string" ? registration.conferenceId : registration.conferenceId._id;
+}
+export function canAccessConferenceRegistration(registration: ConferenceRegistration) {
+  if (registration.registrationStatus !== "Confirmed") return false;
+  if (registration.conferenceType === "Paid") return registration.paymentStatus === "Success";
+  return registration.paymentStatus === "NotRequired";
 }
 export async function fetchMyRegistrations() {
   const response = await userApi<RegistrationListResponse>("/conference-registrations/my?limit=100", {}, true);

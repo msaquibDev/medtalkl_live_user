@@ -7134,3 +7134,287 @@ html {
     width: 100%;
   }
 }
+
+.conference-card-skeleton {
+  pointer-events: none;
+}
+
+.conference-card-skeleton .conference-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.skeleton-line {
+  width: 78%;
+  height: 14px;
+  border-radius: 6px;
+}
+
+.skeleton-line-short {
+  width: 42%;
+}
+
+.skeleton-line-long {
+  width: min(460px, 90%);
+}
+
+.skeleton-title {
+  width: 90%;
+  height: 20px;
+}
+
+.skeleton-tags {
+  width: 55%;
+  height: 24px;
+  margin-top: 4px;
+}
+
+.skeleton-button {
+  width: 100%;
+  height: 46px;
+  border-radius: 8px;
+}
+
+.skeleton-detail-title {
+  width: min(520px, 88%);
+  height: 30px;
+}
+
+.skeleton-paragraph {
+  width: 100%;
+  height: 76px;
+  border-radius: 8px;
+}
+
+.skeleton-cover {
+  background-color: #e8efec;
+}
+
+.member-welcome-skeleton {
+  min-height: 122px;
+}
+
+.skeleton-heading {
+  width: min(360px, 80vw);
+  height: 38px;
+  margin: 14px 0;
+}
+
+.member-content-skeleton {
+  width: 100%;
+  min-height: 240px;
+  border: 1px solid #e2ece9;
+  border-radius: 16px;
+}
+
+.profile-form-skeleton {
+  pointer-events: none;
+}
+
+.profile-avatar-skeleton {
+  width: 88px;
+  height: 88px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.profile-field-skeleton {
+  display: grid;
+  gap: 8px;
+}
+
+.skeleton-label {
+  width: 28%;
+  height: 12px;
+}
+
+.profile-input-skeleton {
+  width: 100%;
+  height: 43px;
+  border-radius: 6px;
+}
+
+.conference-learning-content {
+  display: grid;
+  gap: 24px;
+}
+
+.conference-learning-banner,
+.conference-learning-banner-skeleton {
+  display: grid;
+  grid-template-columns: minmax(200px, 34%) 1fr;
+  align-items: center;
+  gap: 24px;
+  min-height: 220px;
+  overflow: hidden;
+  border: 1px solid #e2ece9;
+  border-radius: 18px;
+  background: #fff;
+}
+
+.conference-learning-banner-image {
+  position: relative;
+  min-height: 220px;
+  height: 100%;
+  background: #edf5f2;
+}
+
+.conference-learning-banner-image img {
+  object-fit: cover;
+}
+
+.conference-learning-banner > div:last-child {
+  padding: 24px;
+}
+
+.conference-learning-banner h2 {
+  margin: 8px 0;
+  color: #1b3d46;
+}
+
+.conference-learning-banner p,
+.conference-learning-note {
+  color: #607875;
+  line-height: 1.6;
+}
+
+.conference-learning-banner-skeleton {
+  display: block;
+  height: 220px;
+  background: linear-gradient(90deg, #edf2ef 0%, #f8faf9 50%, #edf2ef 100%);
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.hall-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.hall-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #e2ece9;
+  border-radius: 16px;
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.hall-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px #193b3317;
+}
+
+.hall-card-thumbnail {
+  position: relative;
+  display: grid;
+  min-height: 170px;
+  place-items: center;
+  background: linear-gradient(135deg, #d7ede7, #e9e4d6);
+}
+
+.hall-card-play {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: #087c6c;
+}
+
+.hall-card-stream {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 20px;
+  color: #fff;
+  background: #183a35d9;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hall-card-copy {
+  display: grid;
+  gap: 10px;
+  padding: 17px;
+}
+
+.hall-card-copy h3 {
+  margin: 0;
+  color: #1b3d46;
+  font-size: 19px;
+}
+
+.hall-card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #087c6c;
+  font-weight: 700;
+}
+
+.hall-card-skeleton {
+  pointer-events: none;
+}
+
+.hall-card-thumbnail[data-slot="skeleton"] {
+  min-height: 170px;
+}
+
+.hall-card-copy .skeleton-line {
+  height: 18px;
+}
+
+.hall-card-copy .skeleton-title {
+  height: 22px;
+}
+
+.video-player-skeleton {
+  min-height: 430px;
+  border-radius: 0;
+  background: #e4ebe8;
+}
+
+.registered-hall-video .video-detail-copy h2 {
+  margin: 12px 0;
+}
+
+@keyframes skeleton-shimmer {
+  50% {
+    opacity: 0.65;
+  }
+}
+
+@media (max-width: 760px) {
+  .hall-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .hall-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .conference-learning-banner,
+  .conference-learning-banner-skeleton {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .conference-learning-banner-image {
+    min-height: 180px;
+  }
+
+  .video-player-skeleton {
+    min-height: 240px;
+  }
+}

@@ -43,6 +43,11 @@ import {
   verifyCashfreeOrder,
   type ConferenceRegistration,
 } from "@/lib/conference-registration";
+import {
+  ConferenceDetailSkeleton,
+  ConferenceGridSkeleton,
+} from "@/components/MemberLoadingSkeletons";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const PAGE_SIZE = 12;
 const CATEGORIES: ConferenceCategory[] = ["Live", "Upcoming", "Past"];
@@ -125,7 +130,19 @@ export function ConferenceHighlights({
 
   const home = variant === "home";
   if (result.loading)
-    return <div className="member-loading" aria-label="Loading conferences" />;
+    return (
+      <section className={home ? "content-section" : "member-section"}>
+        <div className={home ? "section-wrap" : undefined}>
+          <div className="section-heading conference-heading-skeleton">
+            <div>
+              <Skeleton className="skeleton-line skeleton-line-short" />
+              <Skeleton className="skeleton-line skeleton-heading" />
+            </div>
+          </div>
+          <ConferenceGridSkeleton count={4} />
+        </div>
+      </section>
+    );
   if (result.error)
     return (
       <p className="empty-note" role="alert">
@@ -309,7 +326,7 @@ export function PublicConferenceListing() {
         </button>
       </form>
       {loading ? (
-        <div className="member-loading" aria-label="Loading conferences" />
+        <ConferenceGridSkeleton count={8} />
       ) : error ? (
         <div className="empty-note" role="alert">
           {error}
@@ -735,10 +752,7 @@ export function PublicConferenceDetail() {
         <ArrowLeft size={16} /> Back to Conferences
       </Link>
       {loading ? (
-        <div
-          className="member-loading"
-          aria-label="Loading conference details"
-        />
+        <ConferenceDetailSkeleton />
       ) : error ? (
         <div className="empty-note" role="alert">
           {error}

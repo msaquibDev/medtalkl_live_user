@@ -19,10 +19,13 @@ import {
 import { useCatalog } from "@/components/CatalogProvider";
 import type {
   Conference,
+  ConferenceCardItem,
   Faculty,
   FacultyVideo,
   Member,
 } from "@/lib/catalog/model";
+import { formatDateTime } from "@/lib/date-time";
+import { conferenceCategory } from "@/lib/conference-time";
 import { promotionalConferences } from "@/lib/promotionalConferences";
 import { FormDropdown } from "@/components/FormDropdown";
 import { MEMBER_SESSION_KEY } from "@/components/MemberSession";
@@ -46,10 +49,17 @@ import {
 } from "@/components/MemberComponents";
 import { ConferenceHighlights } from "@/components/PublicConferencePages";
 import {
+  canAccessConferenceRegistration,
   conferenceIdFromRegistration,
   fetchMyRegistrations,
   type ConferenceRegistration,
 } from "@/lib/conference-registration";
+import {
+  ConferenceGridSkeleton,
+  MemberPageSkeleton,
+} from "@/components/MemberLoadingSkeletons";
+import { Skeleton } from "@/components/ui/skeleton";
+import { videoEmbedUrl } from "@/lib/video-urls";
 
 const MEMBERS_KEY = "meditalk-members";
 
@@ -126,6 +136,53 @@ function usePurchasedLearning(email?: string): LearningEntitlements {
     };
   }, [email]);
   return entitlements;
+}
+
+function useConfirmedConferenceRegistrations(member: Member | null) {
+  const [result, setResult] = useState<{
+    key: string;
+    registrations: ConferenceRegistration[];
+    loading: boolean;
+    error: string;
+  }>({ key: "", registrations: [], loading: true, error: "" });
+  const key = member?.id || member?.email || "";
+
+  useEffect(() => {
+    if (!member) return;
+    let active = true;
+    fetchMyRegistrations()
+      .then((items) => {
+        if (active) {
+          setResult({
+            key,
+            registrations: items.filter(canAccessConferenceRegistration),
+            loading: false,
+            error: "",
+          });
+        }
+      })
+      .catch((cause) => {
+        if (active) {
+          setResult({
+            key,
+            registrations: [],
+            loading: false,
+            error: cause instanceof Error
+              ? cause.message
+              : "Could not load your conference registrations.",
+          });
+        }
+      })
+    return () => {
+      active = false;
+    };
+  }, [key, member]);
+
+  return {
+    registrations: result.key === key ? result.registrations : [],
+    loading: !member || result.key !== key || result.loading,
+    error: result.key === key ? result.error : "",
+  };
 }
 
 export function FacultyVideoDetail() {
@@ -239,25 +296,6 @@ export function FacultyVideoDetail() {
   );
 }
 
-function videoEmbedUrl(link: string) {
-  try {
-    const url = new URL(link);
-    if (url.hostname.includes("youtu.be"))
-      return `https://www.youtube-nocookie.com/embed/${url.pathname.slice(1)}`;
-    if (url.hostname.includes("youtube.com")) {
-      const id = url.searchParams.get("v");
-      if (id) return `https://www.youtube-nocookie.com/embed/${id}`;
-      if (url.pathname.startsWith("/embed/")) return link;
-    }
-    if (url.hostname.includes("vimeo.com")) {
-      const id = url.pathname.split("/").filter(Boolean).pop();
-      if (id) return `https://player.vimeo.com/video/${id}`;
-    }
-  } catch {
-    /* Use the provided video URL as an iframe source. */
-  }
-  return link;
-}
 function padConferences(
   rows: Conference[],
   status: Conference["status"],
@@ -876,14 +914,12 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
 }
 
 export function MemberDashboard() {
-  const { conferences, faculty, videos } = useCatalog();
+  const { faculty, videos } = useCatalog();
   const { member } = useMemberGuard();
   const purchased = usePurchasedLearning(member?.email);
-  if (!member) return <div className="member-loading" />;
+  const registeredConferences = useConfirmedConferenceRegistrations(member);
+  if (!member) return <MemberPageSkeleton />;
   const featuredVideos = featuredFacultyVideos(videos, faculty);
-  const learningConferences = allLearningConferences(conferences).filter(
-    (item) => purchased.conferenceIds.includes(item.id),
-  );
   const learn = featuredVideos
     .filter((video) => purchased.videoIds.includes(video.id))
     .slice(0, 4);
@@ -926,7 +962,7 @@ export function MemberDashboard() {
     {
       href: "/member/learning",
       title: "My Learning",
-      description: `${purchased.videoIds.length + purchased.conferenceIds.length} paid item${purchased.videoIds.length + purchased.conferenceIds.length === 1 ? "" : "s"} unlocked`,
+      description: `${purchased.videoIds.length + registeredConferences.registrations.length} learning item${purchased.videoIds.length + registeredConferences.registrations.length === 1 ? "" : "s"} available`,
       icon: BookOpen,
       tone: "learning-shortcut",
     },
@@ -969,15 +1005,24 @@ export function MemberDashboard() {
           title="My learning"
           href="/member/learning"
         />
-        <div className="conference-grid">
-          {learningConferences.map((conference) => (
+        {registeredConferences.loading ? (
+          <ConferenceGridSkeleton count={4} />
+        ) : registeredConferences.error ? (
+          <div className="empty-note" role="alert">
+            {registeredConferences.error}
+          </div>
+        ) : (
+          <div className="conference-grid">
+          {registeredConferences.registrations.map((registration) => (
             <ConferenceCard
-              key={conference.id}
-              conference={conference}
+              key={registration._id}
+              conference={conferenceCardFromRegistration(registration)}
               action="view"
+              href={`/member/learning/conferences/${encodeURIComponent(conferenceIdFromRegistration(registration))}`}
             />
           ))}
-        </div>
+          </div>
+        )}
         <div className="learning-grid">
           {learn.map((video) => (
             <VideoCard
@@ -989,7 +1034,10 @@ export function MemberDashboard() {
             />
           ))}
         </div>
-        {learn.length === 0 && learningConferences.length === 0 && (
+        {learn.length === 0 &&
+          !registeredConferences.loading &&
+          !registeredConferences.error &&
+          registeredConferences.registrations.length === 0 && (
           <div className="empty-note">
             Your learning library is ready for its first video or conference.
           </div>
@@ -1587,7 +1635,7 @@ export function DemoCheckoutPage() {
     );
   }
 
-  if (!member) return <div className="member-loading" />;
+  if (!member) return <MemberPageSkeleton />;
   return (
     <MemberPageFrame
       title="Checkout"
@@ -1653,64 +1701,18 @@ export function DemoCheckoutPage() {
 }
 
 export function LearningPage() {
+  const { faculty, videos } = useCatalog();
   const { member } = useMemberGuard();
-  const [registrations, setRegistrations] = useState<ConferenceRegistration[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [hallsByConference, setHallsByConference] = useState<
-    Record<string, { _id: string; hallName: string; streamLink: string; status: string }[]>
-  >({});
-
-  useEffect(() => {
-    if (!member) return;
-    let active = true;
-    fetchMyRegistrations()
-      .then(async (items) => {
-        if (!active) return;
-        const unlocked = items.filter(
-          (item) =>
-            item.registrationStatus === "Confirmed" &&
-            (item.paymentStatus === "Success" || item.paymentStatus === "NotRequired"),
-        );
-        setRegistrations(unlocked);
-        await Promise.all(
-          unlocked.map(async (registration) => {
-            const conferenceId = conferenceIdFromRegistration(registration);
-            try {
-              const response = await userApi<{
-                success: boolean;
-                data: { _id: string; hallName: string; streamLink: string; status: string }[];
-              }>(
-                `/conferences/${encodeURIComponent(conferenceId)}/halls/active/all`,
-                {},
-                true,
-              );
-              if (active) {
-                setHallsByConference((current) => ({
-                  ...current,
-                  [conferenceId]: Array.isArray(response.data) ? response.data.filter((hall) => hall.status === "Active") : [],
-                }));
-              }
-            } catch {
-              if (active) {
-                setHallsByConference((current) => ({ ...current, [conferenceId]: [] }));
-              }
-            }
-          }),
-        );
-      })
-      .catch((cause) => {
-        if (active) setError(cause instanceof Error ? cause.message : "Could not load My Learning.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [member]);
-
-  const hasLearning = registrations.length > 0;
+  const purchased = usePurchasedLearning(member?.email);
+  const {
+    registrations,
+    loading,
+    error,
+  } = useConfirmedConferenceRegistrations(member);
+  const learningVideos = featuredFacultyVideos(videos, faculty).filter(
+    (video) => purchased.videoIds.includes(video.id),
+  );
+  const hasLearning = registrations.length > 0 || learningVideos.length > 0;
   return (
     <MemberPageFrame
       title="My learning"
@@ -1718,60 +1720,91 @@ export function LearningPage() {
       active="learning"
     >
       {loading ? (
-        <div className="member-loading" aria-label="Loading My Learning" />
-      ) : error ? (
-        <div className="empty-note" role="alert">{error}</div>
-      ) : hasLearning ? (
-        registrations.map((registration) => {
-          const conferenceId = conferenceIdFromRegistration(registration);
-          const conference =
-            typeof registration.conferenceId === "object"
-              ? registration.conferenceId
-              : null;
-          const halls = hallsByConference[conferenceId] || [];
-          return (
-            <section className="member-section" key={registration._id}>
-              <SectionHeading
-                title={conference?.conferenceName || "Confirmed Conference"}
-                href={`/member/conferences/${conferenceId}`}
-                link="View conference"
-              />
-              {halls.length > 0 ? (
-                <div className="learning-grid">
-                  {halls.map((hall) => (
-                    <article className="learning-card" key={hall._id}>
-                      <div className="learning-card-body">
-                        <span className="eyebrow">CONFERENCE HALL</span>
-                        <h3>{hall.hallName}</h3>
-                        <a
-                          className="button button-primary"
-                          href={hall.streamLink}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          Open Hall <ArrowRight size={15} />
-                        </a>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              ) : (
-                <div className="empty-note">No active halls are available for this conference yet.</div>
-              )}
-            </section>
-          );
-        })
+        <ConferenceGridSkeleton />
       ) : (
-        <div className="empty-note">
-          Confirm a free, restricted, or successfully paid conference to unlock its halls here.
-        </div>
+        <>
+          {error && <div className="empty-note" role="alert">{error}</div>}
+          {!error && registrations.length > 0 && (
+            <section className="member-section">
+              <SectionHeading title="Registered conferences" />
+              <div className="conference-grid">
+                {registrations.map((registration) => (
+                  <ConferenceCard
+                    key={registration._id}
+                    conference={conferenceCardFromRegistration(registration)}
+                    action="view"
+                    href={`/member/learning/conferences/${encodeURIComponent(conferenceIdFromRegistration(registration))}`}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+          {learningVideos.length > 0 && (
+            <section className="member-section">
+              <SectionHeading title="Purchased faculty videos" />
+              <div className="learning-grid">
+                {learningVideos.map((video) => (
+                  <VideoCard
+                    key={video.id}
+                    video={video}
+                    faculty={videoFaculty(video, faculty)}
+                    purchased
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+          {!error && !hasLearning && (
+            <div className="empty-note">
+              Confirm a free, restricted, or successfully paid conference to see it in My Learning.
+            </div>
+          )}
+        </>
       )}
     </MemberPageFrame>
   );
 }
 
+function conferenceCardFromRegistration(
+  registration: ConferenceRegistration,
+): ConferenceCardItem {
+  const conference =
+    typeof registration.conferenceId === "object"
+      ? registration.conferenceId
+      : null;
+  const startDateTime = conference?.startDateTime;
+  const endDateTime = conference?.endDateTime;
+  const category = conferenceCategory(
+    { startDateTime, endDateTime },
+    Date.now(),
+  );
+  const status =
+    category === "Past" ? "Recorded" : category || "Unknown";
+  const id = conference?._id || conferenceIdFromRegistration(registration);
+
+  return {
+    id,
+    apiId: id,
+    name: conference?.conferenceName || "Registered Conference",
+    start: formatDateTime(startDateTime) || "Date to be announced",
+    end: formatDateTime(endDateTime) || undefined,
+    venue: conference?.venue || "Venue to be announced",
+    banner: conference?.banner || conference?.image || undefined,
+    speciality: undefined,
+    amount:
+      conference?.amount == null
+        ? registration.amount == null
+          ? "Free"
+          : `INR ${registration.amount}`
+        : `INR ${conference.amount}`,
+    type: conference?.conferenceType || registration.conferenceType,
+    status,
+    attendees: 0,
+  };
+}
+
 export function ProfilePage() {
-  const { member, setMember } = useMemberGuard();
+  const { member, setMember, ready } = useMemberGuard();
   const router = useRouter();
   const [profileError, setProfileError] = useState("");
   const [profileSuccess, setProfileSuccess] = useState("");
@@ -1781,6 +1814,8 @@ export function ProfilePage() {
   const [specialityOptions, setSpecialityOptions] = useState<
     { value: string; label: string }[]
   >([]);
+  const [specialitiesLoading, setSpecialitiesLoading] = useState(true);
+  const [specialitiesError, setSpecialitiesError] = useState("");
   const imageInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -1798,7 +1833,18 @@ export function ProfilePage() {
           ),
         );
       })
-      .catch(() => undefined);
+      .catch((cause) => {
+        if (active) {
+          setSpecialitiesError(
+            cause instanceof Error
+              ? cause.message
+              : "Could not load speciality options.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setSpecialitiesLoading(false);
+      });
     return () => {
       active = false;
     };
@@ -1810,7 +1856,7 @@ export function ProfilePage() {
   }, [imagePreview]);
 
   const profileMember = member;
-  if (!profileMember) return <div className="member-loading" />;
+  if (!ready || !profileMember) return <MemberPageSkeleton cards={false} />;
 
   function saveMember(nextMember: Member) {
     setMember(nextMember);
@@ -2035,25 +2081,34 @@ export function ProfilePage() {
         </label>
         <label>
           Speciality*
-          <FormDropdown
-            name="specialityId"
-            defaultValue={member.specialityId || ""}
-            required
-            options={
-              specialityOptions.some(
-                (option) => option.value === member.specialityId,
-              )
-                ? specialityOptions
-                : [
-                    {
-                      value: member.specialityId || "",
-                      label: member.speciality || "Current speciality",
-                    },
-                    ...specialityOptions,
-                  ]
-            }
-          />
+          {specialitiesLoading ? (
+            <Skeleton className="profile-input-skeleton" role="status" aria-label="Loading specialities" />
+          ) : (
+            <FormDropdown
+              name="specialityId"
+              defaultValue={member.specialityId || ""}
+              required
+              options={
+                specialityOptions.some(
+                  (option) => option.value === member.specialityId,
+                )
+                  ? specialityOptions
+                  : [
+                      {
+                        value: member.specialityId || "",
+                        label: member.speciality || "Current speciality",
+                      },
+                      ...specialityOptions,
+                    ]
+              }
+            />
+          )}
         </label>
+        {specialitiesError && (
+          <p className="form-error" role="status">
+            {specialitiesError} Your current speciality remains selected.
+          </p>
+        )}
         {profileError && <p className="form-error">{profileError}</p>}
         {profileSuccess && (
           <p className="success-note" role="status">

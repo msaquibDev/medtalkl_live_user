@@ -16,6 +16,7 @@ import {
 import type { ConferenceCardItem, Faculty, FacultyVideo } from "@/lib/catalog/model";
 import { getAccessToken } from "@/lib/user-auth";
 import { useMemberSessionState } from "@/components/MemberSession";
+import { MemberFrameSkeleton } from "@/components/MemberLoadingSkeletons";
 
 export function useMemberSession(requireAuth = true) {
   const router = useRouter();
@@ -71,7 +72,7 @@ export function MemberPageFrame({
   active?: string;
 }) {
   const { member, ready } = useMemberGuard();
-  if (!ready || !member) return <div className="member-loading" />;
+  if (!ready || !member) return <MemberFrameSkeleton />;
 
   return (
     <main className="member-page">
@@ -96,10 +97,12 @@ export function ConferenceCard({
   conference,
   action = "register",
   purchased = false,
+  href,
 }: {
   conference: ConferenceCardItem;
   action?: "register" | "dashboard" | "view";
   purchased?: boolean;
+  href?: string;
 }) {
   const buttonText =
     action === "view"
@@ -152,7 +155,7 @@ export function ConferenceCard({
         </div>
         <a
           className={`button conference-cta ${action === "view" ? "button-outline" : "button-primary"}`}
-          href={action === "register" ? "/register" : action === "dashboard" && conference.type === "Paid" && !purchased ? `/member/checkout/conference/${conference.id}` : `/member/conferences/${conference.apiId || conference.id}`}
+          href={href || (action === "register" ? "/register" : action === "dashboard" && conference.type === "Paid" && !purchased ? `/member/checkout/conference/${conference.id}` : `/member/conferences/${conference.apiId || conference.id}`)}
         >
           {buttonText}
           {conference.status === "Live" && action === "dashboard" ? <Play size={14} fill="currentColor" /> : <ArrowRight size={15} />}
