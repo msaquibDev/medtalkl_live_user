@@ -28,7 +28,6 @@ import {
   conferenceCategory,
   type ConferenceCategory,
 } from "@/lib/conference-time";
-import { load } from "@cashfreepayments/cashfree-js";
 import {
   currentUser,
   getAccessToken,
@@ -39,6 +38,7 @@ import {
   createCashfreeOrder,
   findExistingRegistration,
   registerFreeOrRestricted,
+  startCashfreeCheckout,
   validateConferenceCoupon,
   verifyCashfreeOrder,
   type ConferenceRegistration,
@@ -624,17 +624,7 @@ export function PublicConferenceDetail() {
         order.registrationId,
       );
       sessionStorage.setItem("medtalk-cashfree-conference", id);
-      const cashfree = await load({
-        mode:
-          process.env.NEXT_PUBLIC_CASHFREE_MODE === "production"
-            ? "production"
-            : "sandbox",
-      });
-      if (!cashfree) throw new Error("Cashfree Checkout did not initialize.");
-      await cashfree.checkout({
-        paymentSessionId: order.paymentSessionId,
-        redirectTarget: "_self",
-      });
+      await startCashfreeCheckout(order);
     } catch (cause) {
       const message =
         cause instanceof Error ? cause.message : "Could not start payment.";

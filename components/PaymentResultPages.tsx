@@ -11,13 +11,13 @@ import {
   RotateCcw,
   XCircle,
 } from "lucide-react";
-import { load } from "@cashfreepayments/cashfree-js";
 import { MemberPageFrame, useMemberSession } from "@/components/MemberComponents";
 import {
   conferenceIdFromRegistration,
   createCashfreeOrder,
   fetchMyRegistrations,
   getPaymentStatus,
+  startCashfreeCheckout,
   verifyCashfreeOrder,
   type ConferenceRegistration,
 } from "@/lib/conference-registration";
@@ -236,17 +236,7 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
       sessionStorage.setItem(ORDER_KEY, order.orderId);
       sessionStorage.setItem(REGISTRATION_KEY, order.registrationId);
       sessionStorage.setItem(CONFERENCE_KEY, conferenceId);
-      const cashfree = await load({
-        mode:
-          process.env.NEXT_PUBLIC_CASHFREE_MODE === "production"
-            ? "production"
-            : "sandbox",
-      });
-      if (!cashfree) throw new Error("Cashfree Checkout did not initialize.");
-      await cashfree.checkout({
-        paymentSessionId: order.paymentSessionId,
-        redirectTarget: "_self",
-      });
+      await startCashfreeCheckout(order);
     } catch (cause) {
       setMessage(
         cause instanceof Error ? cause.message : "Could not start payment retry.",

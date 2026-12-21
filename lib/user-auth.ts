@@ -1,5 +1,13 @@
+const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "");
+const apiBaseUrlFromLegacyConfig = configuredApiBaseUrl
+  ? /\/api$/i.test(configuredApiBaseUrl)
+    ? configuredApiBaseUrl
+    : `${configuredApiBaseUrl}/api`
+  : null;
 export const USER_API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "https://medtalk-l8td.onrender.com/api";
+  process.env.NEXT_PUBLIC_API_URL ||
+  apiBaseUrlFromLegacyConfig ||
+  "https://medtalk-l8td.onrender.com/api";
 const ACCESS_TOKEN_KEY = "medtalk-user-access-token";
 let accessTokenRefresh: Promise<void> | null = null;
 
