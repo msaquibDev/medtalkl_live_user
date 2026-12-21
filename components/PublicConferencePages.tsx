@@ -51,6 +51,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 const PAGE_SIZE = 12;
 const CATEGORIES: ConferenceCategory[] = ["Live", "Upcoming", "Past"];
+const CASHFREE_ORDER_KEY = "medtalk-cashfree-order";
+const CASHFREE_REGISTRATION_KEY = "medtalk-cashfree-registration";
+const CASHFREE_CONFERENCE_KEY = "medtalk-cashfree-conference";
+
+function clearStoredCashfreeOrder(expectedOrderId?: string) {
+  const storedOrderId = sessionStorage.getItem(CASHFREE_ORDER_KEY);
+  if (expectedOrderId && storedOrderId !== expectedOrderId) return;
+  sessionStorage.removeItem(CASHFREE_ORDER_KEY);
+  sessionStorage.removeItem(CASHFREE_REGISTRATION_KEY);
+  sessionStorage.removeItem(CASHFREE_CONFERENCE_KEY);
+}
 
 function useConferenceClock(records: PublicConference[]) {
   const [now, setNow] = useState(0);
@@ -396,8 +407,9 @@ export function PublicConferenceDetail() {
   const [couponCode, setCouponCode] = useState("");
   const [actionMessage, setActionMessage] = useState("");
   const [actionError, setActionError] = useState("");
+  const [paymentCheck, setPaymentCheck] = useState(0);
   const [paymentStatus, setPaymentStatus] = useState<
-    "idle" | "pending" | "success" | "failed" | "cancelled"
+    "idle" | "pending" | "success" | "failed" | "cancelled" | "missing" | "error"
   >("idle");
   const [result, setResult] = useState<{
     id: string;
@@ -409,6 +421,20 @@ export function PublicConferenceDetail() {
   const error = result.id === id ? result.error : "";
   const record = result.id === id ? result.record : null;
   const [now, setNow] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (active) {
+        setPaymentStatus("idle");
+        setActionError("");
+        setActionMessage("");
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
   useEffect(() => {
     let active = true;
@@ -473,46 +499,65 @@ export function PublicConferenceDetail() {
 
   useEffect(() => {
     if (!getAccessToken()) return;
-    const storedOrderId = sessionStorage.getItem("medtalk-cashfree-order");
-    const queryOrderId = new URLSearchParams(window.location.search).get(
-      "order_id",
-    );
+    const storedOrderId = sessionStorage.getItem(CASHFREE_ORDER_KEY);
+    const storedConferenceId = sessionStorage.getItem(CASHFREE_CONFERENCE_KEY);
+    const query = new URLSearchParams(window.location.search);
+    const queryOrderId = query.get("order_id");
     const orderId = queryOrderId || storedOrderId;
+    if (
+      storedOrderId &&
+      storedConferenceId !== id &&
+      storedOrderId !== queryOrderId
+    ) {
+      clearStoredCashfreeOrder(storedOrderId);
+      if (!queryOrderId) return;
+    }
     if (!orderId) return;
     let active = true;
     queueMicrotask(() => {
       if (active) {
         setProcessing(true);
         setPaymentStatus("pending");
+        setActionError("");
+        setActionMessage("");
       }
     });
-    verifyCashfreeOrder(orderId)
+    const registrationId =
+      query.get("registrationId") ||
+      (storedConferenceId === id && storedOrderId === orderId
+        ? sessionStorage.getItem(CASHFREE_REGISTRATION_KEY)
+        : null);
+    verifyCashfreeOrder(orderId, registrationId || undefined)
       .then(async (result) => {
         if (!active) return;
         if (result.type === "success") {
           setRegistration(result.registration);
           setPaymentStatus("success");
           setActionMessage("Payment verified. Your registration is confirmed.");
-          sessionStorage.removeItem("medtalk-cashfree-order");
+          clearStoredCashfreeOrder(orderId);
           window.dispatchEvent(new Event("medtalk:learning-updated"));
         } else if (result.type === "pending") {
           setPaymentStatus("pending");
           setActionMessage(
-            "Payment is pending. Please verify or retry after checkout completes.",
+            "Payment is pending. Check its status again before retrying.",
           );
-        } else {
+        } else if (result.type === "failed") {
           setPaymentStatus("failed");
           setActionError(result.message);
-          sessionStorage.removeItem("medtalk-cashfree-order");
+          clearStoredCashfreeOrder(orderId);
+        } else {
+          setPaymentStatus("missing");
+          setActionError(result.message);
+          clearStoredCashfreeOrder(orderId);
         }
       })
       .catch((cause) => {
         if (!active) return;
-        setPaymentStatus("failed");
+        setPaymentStatus("error");
         setActionError(
           cause instanceof Error
-            ? cause.message
-            : "Payment verification failed.",
+            ? `Could not retrieve payment status: ${cause.message}. This does not mean payment failed or succeeded.`
+            : "Could not retrieve payment status. This does not mean payment failed or succeeded.",
         );
       })
       .finally(() => {
@@ -521,7 +566,7 @@ export function PublicConferenceDetail() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, paymentCheck]);
 
   const ensureAuthenticated = useCallback(async (intent: string, coupon = "") => {
     try {
@@ -605,7 +650,14 @@ export function PublicConferenceDetail() {
   }, [couponCode, ensureAuthenticated, id, processing]);
 
   const handlePaidRegistration = useCallback(async () => {
-    if (processing || !(await ensureAuthenticated("paid"))) return;
+    if (
+      processing ||
+      paymentStatus === "pending" ||
+      paymentStatus === "error" ||
+      !(await ensureAuthenticated("paid"))
+    ) {
+      return;
+    }
     setProcessing(true);
     setActionError("");
     setActionMessage("");
@@ -617,13 +669,25 @@ export function PublicConferenceDetail() {
         setActionMessage("You are already registered and paid.");
         return;
       }
+      const storedOrderId = sessionStorage.getItem(CASHFREE_ORDER_KEY);
+      if (storedOrderId) {
+        const storedConferenceId = sessionStorage.getItem(
+          CASHFREE_CONFERENCE_KEY,
+        );
+        if (storedConferenceId === id) {
+          setPaymentStatus("pending");
+          setActionError("Checking the existing payment before starting another checkout.");
+          setPaymentCheck((attempt) => attempt + 1);
+          return;
+        }
+        clearStoredCashfreeOrder(storedOrderId);
+      } else {
+        clearStoredCashfreeOrder();
+      }
       const order = await createCashfreeOrder(id);
-      sessionStorage.setItem("medtalk-cashfree-order", order.orderId);
-      sessionStorage.setItem(
-        "medtalk-cashfree-registration",
-        order.registrationId,
-      );
-      sessionStorage.setItem("medtalk-cashfree-conference", id);
+      sessionStorage.setItem(CASHFREE_ORDER_KEY, order.orderId);
+      sessionStorage.setItem(CASHFREE_REGISTRATION_KEY, order.registrationId);
+      sessionStorage.setItem(CASHFREE_CONFERENCE_KEY, id);
       await startCashfreeCheckout(order);
     } catch (cause) {
       const message =
@@ -638,13 +702,13 @@ export function PublicConferenceDetail() {
           setActionMessage("You are already registered and paid.");
           setActionError("");
         } else if (existing?.cashfreeOrderId) {
-          sessionStorage.setItem(
-            "medtalk-cashfree-order",
-            existing.cashfreeOrderId,
-          );
+          sessionStorage.setItem(CASHFREE_ORDER_KEY, existing.cashfreeOrderId);
+          sessionStorage.setItem(CASHFREE_REGISTRATION_KEY, existing._id);
+          sessionStorage.setItem(CASHFREE_CONFERENCE_KEY, id);
           setActionMessage(
             "An active or existing payment was found. Verify it before starting another payment.",
           );
+          setPaymentCheck((attempt) => attempt + 1);
         } else {
           setActionError(message);
         }
@@ -654,7 +718,13 @@ export function PublicConferenceDetail() {
     } finally {
       setProcessing(false);
     }
-  }, [ensureAuthenticated, id, processing, registration]);
+  }, [
+    ensureAuthenticated,
+    id,
+    paymentStatus,
+    processing,
+    registration,
+  ]);
 
   useEffect(() => {
     registrationActions.current = {
@@ -853,12 +923,18 @@ export function PublicConferenceDetail() {
                 className="button button-primary public-conference-purchase"
                 type="button"
                 onClick={handlePaidRegistration}
-                disabled={processing || paymentStatus === "pending"}
+                disabled={
+                  processing ||
+                  paymentStatus === "pending" ||
+                  paymentStatus === "error"
+                }
               >
                 {processing
                   ? "Processing..."
                   : paymentStatus === "pending"
                     ? "Payment pending"
+                    : paymentStatus === "error"
+                      ? "Check payment status before retrying"
                     : `Register & Pay ₹${typeof record?.amount === "number" ? record.amount.toLocaleString("en-IN") : "0"}`}{" "}
                 <ArrowRight size={16} />
               </button>
@@ -872,6 +948,15 @@ export function PublicConferenceDetail() {
               <p className="conference-action-error" role="alert">
                 {actionError}
               </p>
+            )}
+            {paymentStatus === "error" && (
+              <button
+                className="button button-outline"
+                type="button"
+                onClick={() => setPaymentCheck((attempt) => attempt + 1)}
+              >
+                Check payment status
+              </button>
             )}
             {/* <p className="conference-timezone-note">
               Times are shown in 24-hour format.

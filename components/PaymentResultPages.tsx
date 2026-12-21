@@ -15,8 +15,6 @@ import { MemberPageFrame, useMemberSession } from "@/components/MemberComponents
 import {
   conferenceIdFromRegistration,
   createCashfreeOrder,
-  fetchMyRegistrations,
-  getPaymentStatus,
   startCashfreeCheckout,
   verifyCashfreeOrder,
   type ConferenceRegistration,
@@ -24,11 +22,24 @@ import {
 import { currentUser, getAccessToken } from "@/lib/user-auth";
 
 type ResultPage = "return" | "success" | "pending" | "failed";
-type ResultState = "processing" | "success" | "pending" | "failed" | "error";
+type ResultState =
+  | "processing"
+  | "success"
+  | "pending"
+  | "failed"
+  | "missing"
+  | "error";
 
 const ORDER_KEY = "medtalk-cashfree-order";
 const REGISTRATION_KEY = "medtalk-cashfree-registration";
 const CONFERENCE_KEY = "medtalk-cashfree-conference";
+
+function clearStoredCashfreeOrder(expectedOrderId: string) {
+  if (sessionStorage.getItem(ORDER_KEY) !== expectedOrderId) return;
+  sessionStorage.removeItem(ORDER_KEY);
+  sessionStorage.removeItem(REGISTRATION_KEY);
+  sessionStorage.removeItem(CONFERENCE_KEY);
+}
 
 function relatedId(
   registration: ConferenceRegistration | null,
@@ -65,10 +76,12 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
         ? queryOrderId
         : queryOrderId || sessionStorage.getItem(ORDER_KEY) || "";
     const registrationId =
-      queryRegistrationId || sessionStorage.getItem(REGISTRATION_KEY) || "";
+      page === "return"
+        ? queryRegistrationId
+        : queryRegistrationId || sessionStorage.getItem(REGISTRATION_KEY) || "";
     if (!orderId) {
       queueMicrotask(() => {
-        setState("error");
+        setState("missing");
         setMessage("The payment order could not be identified. Open the conference and check its registration status.");
       });
       return;
@@ -84,114 +97,53 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
 
     async function checkPayment() {
       await currentUser();
-      const verified = await verifyCashfreeOrder(orderId);
+      const verified = await verifyCashfreeOrder(orderId, registrationId);
       if (!active) return;
+      if (verified.type === "missing") {
+        clearStoredCashfreeOrder(orderId);
+        setState("missing");
+        setMessage(verified.message);
+        return;
+      }
+
+      const verifiedRegistration = verified.registration;
+      const resolvedRegistrationId = verifiedRegistration._id;
+      const conferenceId = conferenceIdFromRegistration(verifiedRegistration);
+      setRegistration(verifiedRegistration);
+
       if (verified.type === "success") {
-        const conferenceId = conferenceIdFromRegistration(verified.registration);
-        setRegistration(verified.registration);
-        sessionStorage.setItem(ORDER_KEY, orderId);
-        sessionStorage.setItem(REGISTRATION_KEY, verified.registration._id);
-        sessionStorage.setItem(CONFERENCE_KEY, conferenceId);
+        clearStoredCashfreeOrder(orderId);
         window.dispatchEvent(new Event("medtalk:learning-updated"));
         setState("success");
         if (page !== "success" && page !== "return") {
           router.replace(
-            `/payment/success?order_id=${encodeURIComponent(orderId)}&registrationId=${encodeURIComponent(verified.registration._id)}&conferenceId=${encodeURIComponent(conferenceId)}`,
+            `/payment/success?order_id=${encodeURIComponent(orderId)}&registrationId=${encodeURIComponent(resolvedRegistrationId)}&conferenceId=${encodeURIComponent(conferenceId)}`,
           );
         }
         return;
       }
 
       if (verified.type === "failed") {
-        if (verified.registration) {
-          setRegistration(verified.registration);
-          const conferenceId = conferenceIdFromRegistration(verified.registration);
-          sessionStorage.setItem(REGISTRATION_KEY, verified.registration._id);
-          sessionStorage.setItem(CONFERENCE_KEY, conferenceId);
-        }
+        clearStoredCashfreeOrder(orderId);
         setState("failed");
-        setMessage(verified.message || "Cashfree confirmed that this payment failed.");
+        setMessage(verified.message);
         if (page !== "failed" && page !== "return") {
-          const regId = verified.registration?._id || registrationId;
-          const conferenceId = relatedId(verified.registration || null, queryConferenceId);
-          router.replace(resultHref("failed", orderId, regId, conferenceId));
+          router.replace(
+            resultHref("failed", orderId, resolvedRegistrationId, conferenceId),
+          );
         }
         return;
       }
 
-      if (verified.type === "pending") {
-        let regId = registrationId || sessionStorage.getItem(REGISTRATION_KEY) || "";
-        if (verified.registration) {
-          setRegistration(verified.registration);
-          regId = verified.registration._id;
-          sessionStorage.setItem(REGISTRATION_KEY, regId);
-          sessionStorage.setItem(
-            CONFERENCE_KEY,
-            conferenceIdFromRegistration(verified.registration),
-          );
-        }
-        if (!regId) {
-          const existing = (await fetchMyRegistrations()).find(
-            (item) => item.cashfreeOrderId === orderId,
-          );
-          if (existing) {
-            setRegistration(existing);
-            regId = existing._id;
-            sessionStorage.setItem(REGISTRATION_KEY, regId);
-            sessionStorage.setItem(
-              CONFERENCE_KEY,
-              conferenceIdFromRegistration(existing),
-            );
-          }
-        }
-        let statusLookupFailed = false;
-        if (regId) {
-          try {
-            const payment = await getPaymentStatus(regId);
-            if (!active) return;
-            if (
-              payment.data.registrationStatus === "Confirmed" &&
-              payment.data.paymentStatus === "Success"
-            ) {
-              setState("success");
-              if (page !== "success" && page !== "return") {
-                router.replace(
-                  resultHref(
-                    "success",
-                    orderId,
-                    regId,
-                    payment.data.conferenceId || queryConferenceId,
-                  ),
-                );
-              }
-              return;
-            }
-            if (
-              payment.data.registrationStatus === "PaymentFailed" ||
-              payment.data.paymentStatus === "Failed"
-            ) {
-              setState("failed");
-              if (page !== "failed" && page !== "return") {
-                router.replace(
-                  resultHref("failed", orderId, regId, payment.data.conferenceId || queryConferenceId),
-                );
-              }
-              return;
-            }
-          } catch {
-            if (!active) return;
-            statusLookupFailed = true;
-          }
-        }
-        setState("pending");
-        setMessage(
-          statusLookupFailed
-            ? "Cashfree has not confirmed payment yet, and the registration status could not be refreshed. You can check again shortly."
-            : "Cashfree has not confirmed payment yet. You can check again shortly.",
+      setState("pending");
+      sessionStorage.setItem(ORDER_KEY, orderId);
+      sessionStorage.setItem(REGISTRATION_KEY, resolvedRegistrationId);
+      sessionStorage.setItem(CONFERENCE_KEY, conferenceId);
+      setMessage("Cashfree has not confirmed payment yet. You can check again shortly.");
+      if (page !== "pending" && page !== "return") {
+        router.replace(
+          resultHref("pending", orderId, resolvedRegistrationId, conferenceId),
         );
-        if (page !== "pending" && page !== "return") {
-          router.replace(resultHref("pending", orderId, regId, queryConferenceId));
-        }
       }
     }
 
@@ -200,8 +152,8 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
       setState("error");
       setMessage(
         cause instanceof Error
-          ? cause.message
-          : "Could not verify this payment. Please try again.",
+          ? `Could not retrieve payment status: ${cause.message}. This does not mean payment failed or succeeded.`
+          : "Could not retrieve payment status. This does not mean payment failed or succeeded.",
       );
     });
 
@@ -254,6 +206,8 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
         ? "Payment failed"
         : state === "pending"
           ? "Payment pending"
+          : state === "missing"
+            ? "Payment registration not found"
           : state === "error"
             ? "Payment status unavailable"
             : "Verifying payment";
@@ -283,8 +237,10 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
                 ? "Your registration has not been confirmed. You can retry payment using the existing registration."
                 : state === "pending"
                   ? "Your registration remains locked until Cashfree confirms payment."
+                  : state === "missing"
+                    ? "We could not match this order to your registration. No payment result has been assumed."
                   : state === "error"
-                    ? "We could not confirm the payment status. This does not mean payment succeeded."
+                    ? "We could not confirm the payment status. This does not mean payment failed or succeeded."
                     : "Please keep this page open while we verify your order.")}
         </p>
         <div className="payment-result-actions">
@@ -321,7 +277,7 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
                 </Link>
               )}
             </>
-          ) : state === "pending" || state === "error" ? (
+          ) : state === "pending" || state === "error" || state === "missing" ? (
             <>
               <button
                 className="button button-primary"

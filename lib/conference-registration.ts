@@ -37,6 +37,11 @@ export type RegistrationResponse = { success: boolean; message: string; data: Co
 export type RegistrationListResponse = { success: boolean; message: string; data: ConferenceRegistration[] };
 export type CashfreeOrder = { registrationId: string; registrationNumber: string; orderId: string; paymentSessionId: string; orderStatus: string; amount: number; currency: string; paymentGateway: string };
 export type CashfreeOrderResponse = { success: boolean; message: string; data: CashfreeOrder };
+export type CashfreeVerificationResult =
+  | { type: "success"; registration: ConferenceRegistration }
+  | { type: "failed"; message: string; registration: ConferenceRegistration }
+  | { type: "pending"; registration: ConferenceRegistration }
+  | { type: "missing"; message: string };
 
 export function cashfreeMode(): "sandbox" | "production" {
   const configuredMode = process.env.NEXT_PUBLIC_CASHFREE_MODE;
@@ -73,7 +78,12 @@ export function canAccessConferenceRegistration(registration: ConferenceRegistra
 }
 export async function fetchMyRegistrations() {
   const response = await userApi<RegistrationListResponse>("/conference-registrations/my?limit=100", {}, true);
-  return Array.isArray(response.data) ? response.data : [];
+  if (response?.success !== true || !Array.isArray(response.data)) {
+    throw new Error(
+      response?.message || "The registration list response was incomplete.",
+    );
+  }
+  return response.data;
 }
 export async function findExistingRegistration(conferenceId: string) {
   const registrations = await fetchMyRegistrations();
@@ -190,15 +200,20 @@ export async function startCashfreeCheckout(order: CashfreeOrder) {
   }
   return result;
 }
-export async function verifyCashfreeOrder(orderId: string) {
-  const pendingVerification = cashfreeVerifications.get(orderId);
+export async function verifyCashfreeOrder(
+  orderId: string,
+  registrationId?: string,
+): Promise<CashfreeVerificationResult> {
+  const cacheKey = `${orderId}:${registrationId || ""}`;
+  const pendingVerification = cashfreeVerifications.get(cacheKey);
   if (pendingVerification) return pendingVerification;
 
   console.info("[Cashfree] Verification request started.", {
     orderIdSuffix: referenceSuffix(orderId),
+    method: "GET",
   });
-  const request = requestCashfreeOrderVerification(orderId);
-  cashfreeVerifications.set(orderId, request);
+  const request = requestCashfreeOrderVerification(orderId, registrationId);
+  cashfreeVerifications.set(cacheKey, request);
   try {
     return await request;
   } catch (cause) {
@@ -208,90 +223,96 @@ export async function verifyCashfreeOrder(orderId: string) {
     });
     throw cause;
   } finally {
-    if (cashfreeVerifications.get(orderId) === request) {
-      cashfreeVerifications.delete(orderId);
+    if (cashfreeVerifications.get(cacheKey) === request) {
+      cashfreeVerifications.delete(cacheKey);
     }
   }
 }
 
 const cashfreeVerifications = new Map<
   string,
-  ReturnType<typeof requestCashfreeOrderVerification>
+  Promise<CashfreeVerificationResult>
 >();
 
-async function requestCashfreeOrderVerification(orderId: string) {
-  const response = await userApi<{
-    success: boolean;
-    message: string;
-    data:
-      | ConferenceRegistration
-      | { orderId: string; orderStatus: string; registrationStatus: ConferenceRegistrationStatus; paymentStatus: PaymentStatus };
-  }>(
-    "/payments/cashfree/verify",
-    { method: "POST", body: JSON.stringify({ orderId }) },
-    true,
+async function requestCashfreeOrderVerification(
+  orderId: string,
+  requestedRegistrationId?: string,
+): Promise<CashfreeVerificationResult> {
+  const registrations = await fetchMyRegistrations();
+  const registration = registrations.find(
+    (item) =>
+      item.cashfreeOrderId === orderId &&
+      (!requestedRegistrationId || item._id === requestedRegistrationId),
   );
-  if ("_id" in response.data) {
-    const registration = response.data as ConferenceRegistration;
-    if (
-      registration.registrationStatus === "Confirmed" &&
-      registration.paymentStatus === "Success"
-    ) {
-      console.info("[Cashfree] Verification confirmed payment.", {
-        orderIdSuffix: referenceSuffix(orderId),
-        registrationStatus: registration.registrationStatus,
-        paymentStatus: registration.paymentStatus,
-      });
-      return { type: "success" as const, registration };
-    }
-    if (
-      registration.registrationStatus === "PaymentFailed" ||
-      registration.paymentStatus === "Failed"
-    ) {
-      console.info("[Cashfree] Verification confirmed failure.", {
-        orderIdSuffix: referenceSuffix(orderId),
-        registrationStatus: registration.registrationStatus,
-        paymentStatus: registration.paymentStatus,
-      });
-      return { type: "failed" as const, message: response.message, registration };
-    }
-    console.info("[Cashfree] Verification is pending.", {
+  if (!registration) {
+    console.info("[Cashfree] No member registration matched the order.", {
       orderIdSuffix: referenceSuffix(orderId),
-      registrationStatus: registration.registrationStatus,
-      paymentStatus: registration.paymentStatus,
+      registrationIdProvided: Boolean(requestedRegistrationId),
     });
     return {
-      type: "pending" as const,
-      orderId,
-      orderStatus: "ACTIVE",
-      registrationStatus: registration.registrationStatus,
-      paymentStatus: registration.paymentStatus,
-      registration,
+      type: "missing",
+      message: "No registration was found for this Cashfree order.",
     };
   }
-  const data = response.data as {
-    orderId: string;
-    orderStatus: string;
-    registrationStatus: ConferenceRegistrationStatus;
-    paymentStatus: PaymentStatus;
+
+  const response = await getPaymentStatus(registration._id);
+  const status = response?.data;
+  if (
+    response?.success !== true ||
+    !status ||
+    status.registrationId !== registration._id ||
+    ![
+      "PendingPayment",
+      "Confirmed",
+      "PaymentFailed",
+      "Cancelled",
+    ].includes(status.registrationStatus) ||
+    !["NotRequired", "Pending", "Success", "Failed"].includes(
+      status.paymentStatus,
+    )
+  ) {
+    throw new Error(
+      response?.message || "The payment status response was incomplete.",
+    );
+  }
+  const currentRegistration: ConferenceRegistration = {
+    ...registration,
+    registrationStatus: status.registrationStatus,
+    paymentStatus: status.paymentStatus,
+    conferenceId: status.conferenceId || registration.conferenceId,
   };
   if (
-    data.registrationStatus === "PaymentFailed" ||
-    data.paymentStatus === "Failed"
+    currentRegistration.registrationStatus === "Confirmed" &&
+    currentRegistration.paymentStatus === "Success"
+  ) {
+    console.info("[Cashfree] Verification confirmed payment.", {
+      orderIdSuffix: referenceSuffix(orderId),
+      registrationStatus: currentRegistration.registrationStatus,
+      paymentStatus: currentRegistration.paymentStatus,
+    });
+    return { type: "success", registration: currentRegistration };
+  }
+  if (
+    currentRegistration.registrationStatus === "PaymentFailed" ||
+    currentRegistration.paymentStatus === "Failed"
   ) {
     console.info("[Cashfree] Verification confirmed failure.", {
       orderIdSuffix: referenceSuffix(orderId),
-      registrationStatus: data.registrationStatus,
-      paymentStatus: data.paymentStatus,
+      registrationStatus: currentRegistration.registrationStatus,
+      paymentStatus: currentRegistration.paymentStatus,
     });
-    return { type: "failed" as const, message: response.message };
+    return {
+      type: "failed",
+      message: response.message || "The backend confirmed that this payment failed.",
+      registration: currentRegistration,
+    };
   }
   console.info("[Cashfree] Verification is pending.", {
     orderIdSuffix: referenceSuffix(orderId),
-    registrationStatus: data.registrationStatus,
-    paymentStatus: data.paymentStatus,
+    registrationStatus: currentRegistration.registrationStatus,
+    paymentStatus: currentRegistration.paymentStatus,
   });
-  return { type: "pending" as const, ...data };
+  return { type: "pending", registration: currentRegistration };
 }
 export async function getPaymentStatus(registrationId: string) {
   return userApi<{

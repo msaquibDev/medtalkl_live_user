@@ -1,6 +1,6 @@
 # Cashfree conference registration flow
 
-The User Side creates conference orders through `POST /payments/cashfree/create-order`, launches Cashfree hosted Checkout, and verifies the order through `POST /payments/cashfree/verify`. The backend owns the registration and final payment status. Free and Restricted registrations use `/conference-registrations/:conferenceId/register`.
+The User Side creates conference orders through `POST /payments/cashfree/create-order` and launches Cashfree hosted Checkout. The backend owns the registration and final payment status. The User Side resolves the member's registration through `GET /conference-registrations/my` when needed, then reads authoritative status from `GET /payments/:registrationId`. Free and Restricted registrations use `/conference-registrations/:conferenceId/register`.
 
 ## Backend API contract
 
@@ -11,7 +11,7 @@ The User Side creates conference orders through `POST /payments/cashfree/create-
 - `POST /conference-registrations/:conferenceId/register`
 - `POST /conference-registrations/:conferenceId/validate-coupon`
 
-The User Side payment return handler is `/payment/return` and reads Cashfree's `registrationId` and `order_id` query parameters. Configure the backend Cashfree `return_url` as an absolute HTTPS URL on the deployed User Side origin, for example `https://<user-app-host>/payment/return?registrationId=<registrationId>&order_id={order_id}`. A path-only value such as `/payment/return?...` does not identify the User Side host to Cashfree. The frontend verifies the order with the backend before showing a result. Public Swagger does not document the configured value, so confirm it in the backend order utility/environment.
+The User Side payment return handler is `/payment/return` and reads Cashfree's `registrationId` and `order_id` query parameters. Configure the backend Cashfree `return_url` as an absolute HTTPS URL on the deployed User Side origin, for example `https://<user-app-host>/payment/return?registrationId=<registrationId>&order_id={order_id}`. A path-only value such as `/payment/return?...` does not identify the User Side host to Cashfree. The frontend does not treat the redirect as confirmation and only shows success when the authenticated payment-status API returns both `registrationStatus: "Confirmed"` and `paymentStatus: "Success"`.
 
 The frontend never receives or stores Cashfree secret keys. `NEXT_PUBLIC_CASHFREE_MODE` defaults to `sandbox`; set it to `production` only when the backend creates orders using production Cashfree credentials. The frontend and backend Cashfree environments must match. The frontend sends the `paymentSessionId` returned by the create-order API directly to the SDK; it does not persist or reuse that session ID. Configure Cashfree API keys and the webhook in the backend/dashboard.
 
