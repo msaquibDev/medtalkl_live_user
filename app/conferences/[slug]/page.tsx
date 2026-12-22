@@ -1,5 +1,10 @@
-import { PromotionalConferencePage } from "@/components/MemberPortal";
+import { PublicConferenceDetail } from "@/components/PublicConferencePages";
+import { SiteLayout } from "@/components/MemberSiteLayout";
 
 export default function ConferencePromotionPage() {
-  return <PromotionalConferencePage />;
+  return (
+    <SiteLayout>
+      <PublicConferenceDetail />
+    </SiteLayout>
+  );
 }

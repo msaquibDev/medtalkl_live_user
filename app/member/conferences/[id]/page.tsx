@@ -1,5 +1,10 @@
 import { PublicConferenceDetail } from "@/components/PublicConferencePages";
+import { SiteLayout } from "@/components/MemberSiteLayout";
 
 export default function ConferenceDetailPage() {
-  return <PublicConferenceDetail />;
+  return (
+    <SiteLayout>
+      <PublicConferenceDetail />
+    </SiteLayout>
+  );
 }

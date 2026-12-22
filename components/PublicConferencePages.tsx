@@ -390,7 +390,8 @@ export function PublicConferenceListing() {
 }
 
 export function PublicConferenceDetail() {
-  const { id: slug } = useParams<{ id: string }>();
+  const params = useParams<{ id?: string; slug?: string }>();
+  const slug = params.slug || params.id || "";
   const router = useRouter();
   const search = useSearchParams();
   const { member, ready, setMember } = useMemberSession(false);
@@ -869,27 +870,22 @@ export function PublicConferenceDetail() {
 
   const category = record ? conferenceCategory(record, now) : null;
   const conference = record ? toConferenceCard(record, category) : null;
+  const schedule = conference
+    ? `${conference.start}${conference.end ? ` - ${conference.end}` : ""}`
+    : "Dates to be announced";
+  const amountLabel = record?.conferenceType === "Paid" && typeof record.amount === "number"
+    ? new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(record.amount)
+    : record?.conferenceType === "Restricted"
+      ? "Coupon access"
+      : "Free";
 
   return (
-    <PublicMemberPageFrame
-      title={
-        conference?.name ||
-        (loading ? "Loading conference" : "Conference details")
-      }
-      intro={
-        conference
-          ? `${category || "Schedule unavailable"} · ${conference.start}${
-              conference.end ? ` – ${conference.end}` : ""
-            }`
-          : undefined
-      }
-      active="conferences"
-    >
+    <main className="promo-detail-page public-conference-detail-page">
       <Link
-        className="back-to conference-back-button"
         href={`/member/conferences?status=${category || "Upcoming"}`}
+        className="promo-back-link"
       >
-        <ArrowLeft size={16} /> Back to Conferences
+        <ArrowLeft size={17} /> {category || "Upcoming"} conferences
       </Link>
       {loading ? (
         <ConferenceDetailSkeleton />
@@ -898,155 +894,132 @@ export function PublicConferenceDetail() {
           {error}
         </div>
       ) : conference ? (
-        <article className="conference-detail-card">
-          <div className="conference-detail-cover">
+        <>
+          <section className="promo-detail-hero">
             <Image
-              src={conference.banner || "/conference-placeholder.svg"}
-              alt={`${conference.name} banner`}
+              src={conference.banner || conference.image || "/conference-placeholder.svg"}
+              alt={`${conference.name} conference banner`}
               fill
-              sizes="(max-width: 700px) 92vw, 900px"
+              priority
+              sizes="(max-width: 700px) calc(100vw - 28px), 1180px"
               unoptimized
             />
-            <span
-              className={`conference-state ${(category || "unknown").toLowerCase()}`}
-            >
-              {category || "Schedule unavailable"}
-            </span>
-          </div>
-          <div className="conference-detail-copy">
-            <div className="card-tags">
-              <span>{conference.speciality || "Conference"}</span>
-              <span>{conference.type}</span>
+          </section>
+          <section className="promo-detail-content">
+            <div className="public-conference-about">
+              <span className="eyebrow">ABOUT THE CONFERENCE</span>
+              <h2>{conference.name}</h2>
+              {conference.speciality && <p>{conference.speciality}</p>}
+              <div className="promo-detail-tags">
+                <span>{category || "Schedule unavailable"}</span>
+                <span className={`price-tag ${conference.type.toLowerCase()}`}>
+                  {conference.type}
+                </span>
+              </div>
+              <h3>Conference schedule</h3>
+              <ul className="promo-schedule">
+                <li>
+                  <CalendarDays />
+                  {schedule}
+                </li>
+              </ul>
+              {conference.details && (
+                <div className="conference-description">
+                  <h3>About</h3>
+                  <p>{conference.details}</p>
+                </div>
+              )}
+              {conference.agenda && (
+                <div className="promo-agenda-action">
+                  <a className="button button-outline" href={conference.agenda} target="_blank" rel="noreferrer">
+                    <ArrowDownToLine size={16} /> Download brochure
+                  </a>
+                </div>
+              )}
+              <h3>Venue</h3>
+              <p className="promo-venue">
+                <MapPin />
+                {conference.venue}
+              </p>
             </div>
-            <h2>{conference.name}</h2>
-            <p>
-              <CalendarDays /> {conference.start}
-              {conference.end ? ` – ${conference.end}` : ""}
-            </p>
-            <p>
-              <MapPin /> {conference.venue}
-            </p>
-            {conference.type === "Paid" && conference.amount !== "Free" && (
-              <p className="conference-detail-amount">
-                Amount: ₹
-                {typeof record?.amount === "number"
-                  ? record.amount.toLocaleString("en-IN")
-                  : conference.amount}
+            <aside className="promo-join-card">
+              <span className="eyebrow">BE PART OF IT</span>
+              <h2>Join the conversation.</h2>
+              <p>
+                {member
+                  ? "Continue with your conference registration."
+                  : "Create your MedTalk Live account to continue with conference registration."}
               </p>
-            )}
-            {conference.details && (
-              <div className="conference-description">
-                <h3>About this conference</h3>
-                <p>{conference.details}</p>
-              </div>
-            )}
-            {conference.agenda && (
-              <a
-                className="button button-outline"
-                href={conference.agenda}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <ArrowDownToLine size={16} /> Download brochure
-              </a>
-            )}
-            {registrationLoading ? (
-              <button
-                className="button button-primary public-conference-purchase"
-                type="button"
-                disabled
-              >
-                Checking registration...
-              </button>
-            ) : paymentStatus === "success" ||
-              (registration?.registrationStatus === "Confirmed" &&
-                (registration.paymentStatus === "Success" ||
-                  registration.paymentStatus === "NotRequired")) ? (
-              <div className="conference-paywall">
-                <strong>Already registered</strong>
-                <span>Your conference access is confirmed.</span>
-                <Link className="button button-primary" href="/member/learning">
-                  Open My Learning <ArrowRight size={16} />
-                </Link>
-              </div>
-            ) : conference.type === "Restricted" ? (
-              <div className="conference-paywall">
-                <label htmlFor="conference-coupon">Coupon code</label>
-                <input
-                  id="conference-coupon"
-                  value={couponCode}
-                  onChange={(event) => setCouponCode(event.target.value)}
-                  placeholder="Enter your coupon code"
-                  disabled={processing}
-                />
-                <button
-                  className="button button-primary"
-                  type="button"
-                  onClick={() => void handleRestrictedRegistration()}
-                  disabled={processing}
-                >
-                  {processing ? "Validating..." : "Validate & Register"}{" "}
-                  <ArrowRight size={16} />
+              <strong className="promo-amount">{amountLabel}</strong>
+              {registrationLoading ? (
+                <button className="button button-primary promo-join-button" type="button" disabled>
+                  Checking registration...
                 </button>
-              </div>
-            ) : conference.type === "Free" ? (
-              <button
-                className="button button-primary public-conference-purchase"
-                type="button"
-                onClick={handleFreeRegistration}
-                disabled={processing}
-              >
-                {processing ? "Registering..." : "Register for free"}{" "}
-                <ArrowRight size={16} />
-              </button>
-            ) : (
-              <button
-                className="button button-primary public-conference-purchase"
-                type="button"
-                onClick={handlePaidRegistration}
-                disabled={
-                  processing ||
-                  paymentStatus === "pending" ||
-                  paymentStatus === "error"
-                }
-              >
-                {processing
-                  ? "Processing..."
-                  : paymentStatus === "pending"
-                    ? "Payment pending"
-                    : paymentStatus === "error"
-                      ? "Check payment status before retrying"
-                    : `Register & Pay ₹${typeof record?.amount === "number" ? record.amount.toLocaleString("en-IN") : "0"}`}{" "}
-                <ArrowRight size={16} />
-              </button>
-            )}
-            {actionMessage && (
-              <p className="conference-action-success" role="status">
-                {actionMessage}
-              </p>
-            )}
-            {actionError && (
-              <p className="conference-action-error" role="alert">
-                {actionError}
-              </p>
-            )}
-            {(paymentStatus === "error" || paymentStatus === "pending") && (
-              <button
-                className="button button-outline"
-                type="button"
-                onClick={() => setPaymentCheck((attempt) => attempt + 1)}
-              >
-                Check payment status
-              </button>
-            )}
-            {/* <p className="conference-timezone-note">
-              Times are shown in 24-hour format.
-            </p> */}
-          </div>
-        </article>
+              ) : paymentStatus === "success" ||
+                (registration?.registrationStatus === "Confirmed" &&
+                  (registration.paymentStatus === "Success" || registration.paymentStatus === "NotRequired")) ? (
+                <>
+                  <span className="promo-join-note">Your conference access is confirmed.</span>
+                  <Link className="button button-primary promo-join-button" href="/member/learning">
+                    Open My Learning <ArrowRight size={19} />
+                  </Link>
+                </>
+              ) : conference.type === "Restricted" ? (
+                <>
+                  <label className="promo-coupon-label" htmlFor="conference-coupon">Coupon code</label>
+                  <input
+                    id="conference-coupon"
+                    className="promo-coupon-input"
+                    value={couponCode}
+                    onChange={(event) => setCouponCode(event.target.value)}
+                    placeholder="Enter your coupon code"
+                    disabled={processing}
+                  />
+                  <button className="button button-primary promo-join-button" type="button" onClick={() => void handleRestrictedRegistration()} disabled={processing}>
+                    {processing ? "Validating..." : member ? "Validate & Register" : "Join now"}
+                    <ArrowRight size={19} />
+                  </button>
+                </>
+              ) : conference.type === "Free" ? (
+                <button className="button button-primary promo-join-button" type="button" onClick={handleFreeRegistration} disabled={processing}>
+                  {processing ? "Registering..." : member ? "Register for free" : "Join now"}
+                  <ArrowRight size={19} />
+                </button>
+              ) : (
+                <button
+                  className="button button-primary promo-join-button"
+                  type="button"
+                  onClick={handlePaidRegistration}
+                  disabled={processing || paymentStatus === "pending" || paymentStatus === "error"}
+                >
+                  {processing
+                    ? "Processing..."
+                    : paymentStatus === "pending"
+                      ? "Payment pending"
+                      : paymentStatus === "error"
+                        ? "Check payment status"
+                        : "Join now"}
+                  <ArrowRight size={19} />
+                </button>
+              )}
+              {(paymentStatus === "error" || paymentStatus === "pending") && (
+                <button className="button button-outline promo-status-button" type="button" onClick={() => setPaymentCheck((attempt) => attempt + 1)}>
+                  Check payment status
+                </button>
+              )}
+              {actionMessage && <p className="conference-action-success" role="status">{actionMessage}</p>}
+              {actionError && <p className="conference-action-error" role="alert">{actionError}</p>}
+              {!member && (
+                <span className="promo-join-note">
+                  Sign in or create an account to continue.
+                </span>
+              )}
+            </aside>
+          </section>
+        </>
       ) : (
         <div className="empty-note">This conference could not be found.</div>
       )}
-    </PublicMemberPageFrame>
+    </main>
   );
 }

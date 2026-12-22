@@ -167,6 +167,8 @@ export function RegisteredHallPage() {
   const allowed = !!details && hasConfirmedAccess(details);
   const hall = details?.halls.find((item) => item.slug === hallSlug) || null;
   const streamLink = hall?.streamLink?.trim() || "";
+  const [failedStream, setFailedStream] = useState("");
+  const streamFailed = failedStream === streamLink && Boolean(streamLink);
   const validStream = isHttpStreamUrl(streamLink);
   const directVideo = validStream && isDirectVideoUrl(streamLink);
   const name = conferenceName(details);
@@ -208,6 +210,9 @@ export function RegisteredHallPage() {
                   controls
                   playsInline
                   preload="metadata"
+                  controlsList="nodownload noremoteplayback"
+                  disablePictureInPicture
+                  onError={() => setFailedStream(streamLink)}
                   aria-label={`${hall.hallName} conference video`}
                 />
               ) : (
@@ -215,6 +220,7 @@ export function RegisteredHallPage() {
                   src={videoEmbedUrl(streamLink)}
                   title={`${hall.hallName} · ${name}`}
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  referrerPolicy="strict-origin-when-cross-origin"
                   allowFullScreen
                 />
               )}
@@ -223,9 +229,14 @@ export function RegisteredHallPage() {
               <span className="eyebrow">AVAILABLE CONFERENCE STREAM</span>
               <h2>{hall.hallName}</h2>
               <p>{name}</p>
-              <a className="button button-outline" href={streamLink} target="_blank" rel="noreferrer">
-                Open stream in new tab <ArrowRight size={15} />
-              </a>
+              {streamFailed && (
+                <p className="conference-action-error" role="alert">
+                  This stream could not be loaded. Please contact the conference organizer.
+                </p>
+              )}
+              <p className="conference-learning-note">
+                Only confirmed registrations can view this stream.
+              </p>
             </div>
           </article>
         </section>

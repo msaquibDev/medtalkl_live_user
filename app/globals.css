@@ -6050,8 +6050,14 @@ html {
   margin: 0 auto;
   padding: 34px 0 76px;
 }
+.public-conference-detail-page {
+  width: min(1180px, calc(100% - 40px));
+  padding-top: 28px;
+}
 .promo-back-link {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin-bottom: 18px;
   color: #087e71;
   font-weight: 700;
@@ -6068,7 +6074,7 @@ html {
   background: #fff;
 }
 .promo-detail-hero img {
-  object-fit: contain;
+  object-fit: cover;
 }
 .promo-schedule li,
 .promo-venue {
@@ -6186,8 +6192,56 @@ html {
   padding: 80px 0;
   text-align: center;
 }
+.public-conference-about > p:not(.promo-venue) {
+  margin-top: 7px;
+}
+.public-conference-about .conference-description {
+  margin-top: 28px;
+}
+.public-conference-about .conference-description h3 {
+  margin-top: 0;
+}
+.promo-coupon-label {
+  display: block;
+  margin: 4px 0 7px;
+  color: #476563;
+  font-size: 13px;
+  font-weight: 700;
+}
+.promo-coupon-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 13px;
+  border: 1px solid #d4e3dd;
+  border-radius: 10px;
+  color: #173e39;
+  background: #fff;
+  font: inherit;
+}
+.promo-coupon-input:focus-visible {
+  outline: 3px solid #087e7133;
+  outline-offset: 2px;
+}
+.promo-join-card .promo-join-button {
+  margin-top: 8px;
+}
+.promo-status-button {
+  width: 100%;
+  justify-content: center;
+  margin-top: 10px;
+}
+.promo-join-card .conference-action-success,
+.promo-join-card .conference-action-error {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
 @media (max-width: 700px) {
   .promo-detail-page {
+    width: min(100% - 28px, 1180px);
+    padding-top: 22px;
+  }
+  .public-conference-detail-page {
     width: min(100% - 28px, 1180px);
     padding-top: 22px;
   }
