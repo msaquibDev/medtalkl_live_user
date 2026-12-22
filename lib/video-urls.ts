@@ -1,16 +1,29 @@
 export function videoEmbedUrl(link: string) {
   try {
     const url = new URL(link);
-    if (url.hostname.includes("youtu.be"))
-      return `https://www.youtube-nocookie.com/embed/${url.pathname.slice(1)}`;
-    if (url.hostname.includes("youtube.com")) {
-      const id = url.searchParams.get("v");
-      if (id) return `https://www.youtube-nocookie.com/embed/${id}`;
-      if (url.pathname.startsWith("/embed/")) return link;
+    const hostname = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (hostname === "youtu.be") {
+      const id = url.pathname.split("/").filter(Boolean)[0];
+      if (id) return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`;
     }
-    if (url.hostname.includes("vimeo.com")) {
+    if (
+      hostname === "youtube.com" ||
+      hostname.endsWith(".youtube.com") ||
+      hostname === "youtube-nocookie.com"
+    ) {
+      const id =
+        url.searchParams.get("v") ||
+        url.pathname.match(/^\/(?:live|shorts|embed|v)\/([^/]+)/i)?.[1];
+      if (id) return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`;
+    }
+    if (hostname === "vimeo.com" || hostname.endsWith(".vimeo.com")) {
       const id = url.pathname.split("/").filter(Boolean).pop();
-      if (id) return `https://player.vimeo.com/video/${id}`;
+      if (id && /^\d+$/.test(id)) {
+        const embed = new URL(`https://player.vimeo.com/video/${id}`);
+        const privacyHash = url.searchParams.get("h");
+        if (privacyHash) embed.searchParams.set("h", privacyHash);
+        return embed.toString();
+      }
     }
   } catch {
     return link;
@@ -21,7 +34,15 @@ export function videoEmbedUrl(link: string) {
 export function isDirectVideoUrl(link: string) {
   try {
     const pathname = new URL(link).pathname.toLowerCase();
-    return /\.(mp4|webm|ogg|m3u8)$/.test(pathname);
+    return /\.(mp4|webm|ogg)$/.test(pathname);
+  } catch {
+    return false;
+  }
+}
+
+export function isHlsStreamUrl(link: string) {
+  try {
+    return new URL(link).pathname.toLowerCase().endsWith(".m3u8");
   } catch {
     return false;
   }

@@ -9,6 +9,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
+  CheckCircle2,
   MapPin,
   Search,
   X,
@@ -878,6 +879,11 @@ export function PublicConferenceDetail() {
     : record?.conferenceType === "Restricted"
       ? "Coupon access"
       : "Free";
+  const registrationConfirmed =
+    !registrationLoading &&
+    (paymentStatus === "success" ||
+      (registration?.registrationStatus === "Confirmed" &&
+        (registration.paymentStatus === "Success" || registration.paymentStatus === "NotRequired")));
 
   return (
     <main className="promo-detail-page public-conference-detail-page">
@@ -897,7 +903,7 @@ export function PublicConferenceDetail() {
         <>
           <section className="promo-detail-hero">
             <Image
-              src={conference.banner || conference.image || "/conference-placeholder.svg"}
+              src={conference.banner || "/conference-placeholder.svg"}
               alt={`${conference.name} conference banner`}
               fill
               priority
@@ -942,77 +948,91 @@ export function PublicConferenceDetail() {
                 {conference.venue}
               </p>
             </div>
-            <aside className="promo-join-card">
-              <span className="eyebrow">BE PART OF IT</span>
-              <h2>Join the conversation.</h2>
-              <p>
-                {member
-                  ? "Continue with your conference registration."
-                  : "Create your MedTalk Live account to continue with conference registration."}
-              </p>
-              <strong className="promo-amount">{amountLabel}</strong>
-              {registrationLoading ? (
-                <button className="button button-primary promo-join-button" type="button" disabled>
-                  Checking registration...
-                </button>
-              ) : paymentStatus === "success" ||
-                (registration?.registrationStatus === "Confirmed" &&
-                  (registration.paymentStatus === "Success" || registration.paymentStatus === "NotRequired")) ? (
+            <aside className={`promo-join-card${registrationConfirmed ? " promo-join-card-confirmed" : ""}`}>
+              {registrationConfirmed ? (
                 <>
-                  <span className="promo-join-note">Your conference access is confirmed.</span>
+                  <div className="promo-confirmed-heading">
+                    <span className="promo-confirmed-icon"><CheckCircle2 size={27} /></span>
+                    <div>
+                      <span className="eyebrow">REGISTRATION CONFIRMED</span>
+                      <h2>You’re in.</h2>
+                    </div>
+                  </div>
+                  <p>Your registration for {conference.name} is confirmed.</p>
+                  <div className="promo-confirmed-meta">
+                    <span>{conference.type === "Paid" ? "Payment received" : "Access type"}</span>
+                    <strong>{amountLabel}</strong>
+                  </div>
                   <Link className="button button-primary promo-join-button" href="/member/learning">
-                    Open My Learning <ArrowRight size={19} />
+                    View in My Learning <ArrowRight size={19} />
                   </Link>
+                  <span className="promo-join-note">Your conference access is available in your learning library.</span>
                 </>
-              ) : conference.type === "Restricted" ? (
-                <>
-                  <label className="promo-coupon-label" htmlFor="conference-coupon">Coupon code</label>
-                  <input
-                    id="conference-coupon"
-                    className="promo-coupon-input"
-                    value={couponCode}
-                    onChange={(event) => setCouponCode(event.target.value)}
-                    placeholder="Enter your coupon code"
-                    disabled={processing}
-                  />
-                  <button className="button button-primary promo-join-button" type="button" onClick={() => void handleRestrictedRegistration()} disabled={processing}>
-                    {processing ? "Validating..." : member ? "Validate & Register" : "Join now"}
-                    <ArrowRight size={19} />
-                  </button>
-                </>
-              ) : conference.type === "Free" ? (
-                <button className="button button-primary promo-join-button" type="button" onClick={handleFreeRegistration} disabled={processing}>
-                  {processing ? "Registering..." : member ? "Register for free" : "Join now"}
-                  <ArrowRight size={19} />
-                </button>
               ) : (
-                <button
-                  className="button button-primary promo-join-button"
-                  type="button"
-                  onClick={handlePaidRegistration}
-                  disabled={processing || paymentStatus === "pending" || paymentStatus === "error"}
-                >
-                  {processing
-                    ? "Processing..."
-                    : paymentStatus === "pending"
-                      ? "Payment pending"
-                      : paymentStatus === "error"
-                        ? "Check payment status"
-                        : "Join now"}
-                  <ArrowRight size={19} />
-                </button>
-              )}
-              {(paymentStatus === "error" || paymentStatus === "pending") && (
-                <button className="button button-outline promo-status-button" type="button" onClick={() => setPaymentCheck((attempt) => attempt + 1)}>
-                  Check payment status
-                </button>
-              )}
-              {actionMessage && <p className="conference-action-success" role="status">{actionMessage}</p>}
-              {actionError && <p className="conference-action-error" role="alert">{actionError}</p>}
-              {!member && (
-                <span className="promo-join-note">
-                  Sign in or create an account to continue.
-                </span>
+                <>
+                  <span className="eyebrow">BE PART OF IT</span>
+                  <h2>Join the conversation.</h2>
+                  <p>
+                    {member
+                      ? "Continue with your conference registration."
+                      : "Create your MedTalk Live account to continue with conference registration."}
+                  </p>
+                  <strong className="promo-amount">{amountLabel}</strong>
+                  {registrationLoading ? (
+                    <button className="button button-primary promo-join-button" type="button" disabled>
+                      Checking registration...
+                    </button>
+                  ) : conference.type === "Restricted" ? (
+                    <>
+                      <label className="promo-coupon-label" htmlFor="conference-coupon">Coupon code</label>
+                      <input
+                        id="conference-coupon"
+                        className="promo-coupon-input"
+                        value={couponCode}
+                        onChange={(event) => setCouponCode(event.target.value)}
+                        placeholder="Enter your coupon code"
+                        disabled={processing}
+                      />
+                      <button className="button button-primary promo-join-button" type="button" onClick={() => void handleRestrictedRegistration()} disabled={processing}>
+                        {processing ? "Validating..." : member ? "Validate & Register" : "Join now"}
+                        <ArrowRight size={19} />
+                      </button>
+                    </>
+                  ) : conference.type === "Free" ? (
+                    <button className="button button-primary promo-join-button" type="button" onClick={handleFreeRegistration} disabled={processing}>
+                      {processing ? "Registering..." : member ? "Register for free" : "Join now"}
+                      <ArrowRight size={19} />
+                    </button>
+                  ) : (
+                    <button
+                      className="button button-primary promo-join-button"
+                      type="button"
+                      onClick={handlePaidRegistration}
+                      disabled={processing || paymentStatus === "pending" || paymentStatus === "error"}
+                    >
+                      {processing
+                        ? "Processing..."
+                        : paymentStatus === "pending"
+                          ? "Payment pending"
+                          : paymentStatus === "error"
+                            ? "Check payment status"
+                            : "Join now"}
+                      <ArrowRight size={19} />
+                    </button>
+                  )}
+                  {(paymentStatus === "error" || paymentStatus === "pending") && (
+                    <button className="button button-outline promo-status-button" type="button" onClick={() => setPaymentCheck((attempt) => attempt + 1)}>
+                      Check payment status
+                    </button>
+                  )}
+                  {actionMessage && <p className="conference-action-success" role="status">{actionMessage}</p>}
+                  {actionError && <p className="conference-action-error" role="alert">{actionError}</p>}
+                  {!member && (
+                    <span className="promo-join-note">
+                      Sign in or create an account to continue.
+                    </span>
+                  )}
+                </>
               )}
             </aside>
           </section>

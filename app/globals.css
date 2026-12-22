@@ -6143,6 +6143,55 @@ html {
   background: linear-gradient(155deg, #f2faf6, #fff 72%);
   box-shadow: 0 16px 38px #193b3310;
 }
+.promo-join-card-confirmed {
+  border-color: #c8e7db;
+  background: linear-gradient(150deg, #effaf5, #fff 74%);
+}
+.promo-confirmed-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.promo-confirmed-icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  place-items: center;
+  border: 1px solid #c7e9da;
+  border-radius: 16px;
+  color: #078271;
+  background: #e4f6ed;
+}
+.promo-confirmed-heading h2 {
+  margin: 4px 0 0;
+  font-size: 28px;
+}
+.promo-join-card-confirmed > p {
+  margin: 22px 0 18px;
+}
+.promo-confirmed-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 13px 15px;
+  border: 1px solid #e1eee8;
+  border-radius: 12px;
+  background: #ffffffb8;
+}
+.promo-confirmed-meta span {
+  color: #607875;
+  font-size: 13px;
+}
+.promo-confirmed-meta strong {
+  color: #1d4a46;
+  font-size: 15px;
+}
+.promo-join-card-confirmed .promo-join-note {
+  margin-top: 12px;
+}
 .promo-join-card h2 {
   margin-top: 12px;
   font-size: 28px;

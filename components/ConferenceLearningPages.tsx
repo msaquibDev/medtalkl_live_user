@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Play, Video } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   HallGridSkeleton,
   VideoPlayerSkeleton,
@@ -14,7 +14,7 @@ import {
   fetchRegisteredConferenceDetails,
   type RegisteredConferenceDetails,
 } from "@/lib/conference-content";
-import { isDirectVideoUrl, isHttpStreamUrl, videoEmbedUrl } from "@/lib/video-urls";
+import { isDirectVideoUrl, isHlsStreamUrl, isHttpStreamUrl, videoEmbedUrl } from "@/lib/video-urls";
 
 type LoadState<T> = {
   key: string;
@@ -168,10 +168,57 @@ export function RegisteredHallPage() {
   const hall = details?.halls.find((item) => item.slug === hallSlug) || null;
   const streamLink = hall?.streamLink?.trim() || "";
   const [failedStream, setFailedStream] = useState("");
+  const videoRef = useRef<HTMLVideoElement>(null);
   const streamFailed = failedStream === streamLink && Boolean(streamLink);
   const validStream = isHttpStreamUrl(streamLink);
   const directVideo = validStream && isDirectVideoUrl(streamLink);
+  const hlsStream = validStream && isHlsStreamUrl(streamLink);
   const name = conferenceName(details);
+
+  useEffect(() => {
+    if (!hlsStream || !streamLink) return;
+    const video = videoRef.current;
+    if (!video) return;
+
+    if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = streamLink;
+      return () => {
+        video.removeAttribute("src");
+        video.load();
+      };
+    }
+
+    let active = true;
+    let hls: import("hls.js").default | null = null;
+    void import("hls.js")
+      .then(({ default: Hls }) => {
+        if (!active) return;
+        if (!Hls.isSupported()) {
+          setFailedStream(streamLink);
+          return;
+        }
+
+        hls = new Hls({ enableWorker: true });
+        hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (!data.fatal) return;
+          setFailedStream(streamLink);
+          hls?.destroy();
+          hls = null;
+        });
+        hls.loadSource(streamLink);
+        hls.attachMedia(video);
+      })
+      .catch(() => {
+        if (active) setFailedStream(streamLink);
+      });
+
+    return () => {
+      active = false;
+      hls?.destroy();
+      video.removeAttribute("src");
+      video.load();
+    };
+  }, [hlsStream, streamLink]);
 
   return (
     <MemberPageFrame
@@ -204,9 +251,10 @@ export function RegisteredHallPage() {
           <SectionHeading title={`${hall.hallName} video`} />
           <article className="video-detail-card registered-hall-video">
             <div className="video-detail-player">
-              {directVideo ? (
+              {directVideo || hlsStream ? (
                 <video
-                  src={streamLink}
+                  ref={videoRef}
+                  src={directVideo ? streamLink : undefined}
                   controls
                   playsInline
                   preload="metadata"
@@ -221,6 +269,7 @@ export function RegisteredHallPage() {
                   title={`${hall.hallName} · ${name}`}
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   referrerPolicy="strict-origin-when-cross-origin"
+                  onError={() => setFailedStream(streamLink)}
                   allowFullScreen
                 />
               )}
@@ -231,7 +280,7 @@ export function RegisteredHallPage() {
               <p>{name}</p>
               {streamFailed && (
                 <p className="conference-action-error" role="alert">
-                  This stream could not be loaded. Please contact the conference organizer.
+                  This stream could not be loaded. Ask the conference organizer to check the stream URL and its playback permissions.
                 </p>
               )}
               <p className="conference-learning-note">
