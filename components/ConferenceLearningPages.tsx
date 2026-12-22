@@ -9,9 +9,11 @@ import {
   ArrowRight,
   MessageCircle,
   Play,
+  Search,
   Video,
+  X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   HallGridSkeleton,
   VideoPlayerSkeleton,
@@ -26,6 +28,12 @@ import {
   type RegisteredConferenceDetails,
 } from "@/lib/conference-content";
 import {
+  fetchMyConferenceHallQuestions,
+  submitConferenceHallQuestion,
+  type ConferenceHallQuestion,
+  type ConferenceHallQuestionsPagination,
+} from "@/lib/conference-questions";
+import {
   isDirectVideoUrl,
   isHlsStreamUrl,
   isHttpStreamUrl,
@@ -35,6 +43,14 @@ import {
 type LoadState<T> = {
   key: string;
   value: T | null;
+  loading: boolean;
+  error: string;
+};
+
+type QuestionLoadState = {
+  key: string;
+  questions: ConferenceHallQuestion[];
+  pagination?: ConferenceHallQuestionsPagination;
   loading: boolean;
   error: string;
 };
@@ -92,6 +108,15 @@ function hasConfirmedAccess(details: RegisteredConferenceDetails) {
 
 function conferenceName(details: RegisteredConferenceDetails | null) {
   return details?.conference.conferenceName || "Conference";
+}
+
+function questionDateLabel(value: string) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "Date unavailable";
+  return new Intl.DateTimeFormat("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
 }
 
 export function RegisteredConferencePage() {
@@ -228,6 +253,23 @@ export function RegisteredHallPage() {
   const [failedStream, setFailedStream] = useState("");
   const [startedStream, setStartedStream] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const questionSubmitLock = useRef(false);
+  const [questionDialogOpen, setQuestionDialogOpen] = useState(false);
+  const [questionDraft, setQuestionDraft] = useState("");
+  const [questionDraftError, setQuestionDraftError] = useState("");
+  const [questionSubmitting, setQuestionSubmitting] = useState(false);
+  const [questionSuccess, setQuestionSuccess] = useState("");
+  const [questionSearchInput, setQuestionSearchInput] = useState("");
+  const [questionSearch, setQuestionSearch] = useState("");
+  const [questionPage, setQuestionPage] = useState(1);
+  const [questionLimit, setQuestionLimit] = useState(10);
+  const [questionRefresh, setQuestionRefresh] = useState(0);
+  const [questionResult, setQuestionResult] = useState<QuestionLoadState>({
+    key: "",
+    questions: [],
+    loading: true,
+    error: "",
+  });
   const streamStarted = startedStream === streamLink && Boolean(streamLink);
   const streamFailed = failedStream === streamLink && Boolean(streamLink);
   const validStream = isHttpStreamUrl(streamLink);
@@ -239,6 +281,25 @@ export function RegisteredHallPage() {
     details?.conference.banner ||
     details?.conference.image ||
     "/conference-placeholder.svg";
+  const canReadQuestions =
+    !!details && allowed && !!hall && hall.status === "Active";
+  const questionQueryKey = `${conferenceSlug}:${hallSlug}:${questionPage}:${questionLimit}:${questionSearch}:${questionRefresh}`;
+  const currentQuestions =
+    questionResult.key === questionQueryKey ? questionResult.questions : [];
+  const questionPagination =
+    questionResult.key === questionQueryKey
+      ? questionResult.pagination
+      : undefined;
+  const questionsLoading =
+    canReadQuestions &&
+    (questionResult.key !== questionQueryKey || questionResult.loading);
+  const questionsError =
+    questionResult.key === questionQueryKey ? questionResult.error : "";
+  const questionTotalPages = Math.max(1, questionPagination?.totalPages || 1);
+  const questionHasPrevious =
+    questionPagination?.hasPreviousPage ?? questionPage > 1;
+  const questionHasNext =
+    questionPagination?.hasNextPage ?? questionPage < questionTotalPages;
 
   useEffect(() => {
     if (!hlsStream || !streamLink || !streamStarted) return;
@@ -285,6 +346,123 @@ export function RegisteredHallPage() {
     };
   }, [hlsStream, streamLink, streamStarted]);
 
+  useEffect(() => {
+    if (!canReadQuestions) return;
+    let active = true;
+    fetchMyConferenceHallQuestions({
+      conferenceSlug,
+      hallSlug,
+      page: questionPage,
+      limit: questionLimit,
+      search: questionSearch,
+      sortBy: "createdAt",
+      order: "desc",
+    })
+      .then(({ questions, pagination }) => {
+        if (active) {
+          setQuestionResult({
+            key: questionQueryKey,
+            questions,
+            pagination,
+            loading: false,
+            error: "",
+          });
+        }
+      })
+      .catch((cause) => {
+        if (active) {
+          setQuestionResult({
+            key: questionQueryKey,
+            questions: [],
+            loading: false,
+            error:
+              cause instanceof Error
+                ? cause.message
+                : "Could not load your questions.",
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    canReadQuestions,
+    conferenceSlug,
+    hallSlug,
+    questionLimit,
+    questionPage,
+    questionQueryKey,
+    questionRefresh,
+    questionSearch,
+  ]);
+
+  async function handleQuestionSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (questionSubmitLock.current) return;
+    if (!details || !allowed || details.conference.dynamicStatus !== "Live") {
+      setQuestionDraftError(
+        "Questions can only be submitted during a live conference with confirmed registration.",
+      );
+      return;
+    }
+    const question = questionDraft.trim();
+    if (!question) {
+      setQuestionDraftError("Enter your question before submitting.");
+      return;
+    }
+    if (question.length < 3) {
+      setQuestionDraftError("Your question must be at least 3 characters.");
+      return;
+    }
+    if (question.length > 2000) {
+      setQuestionDraftError("Your question must be 2,000 characters or fewer.");
+      return;
+    }
+
+    questionSubmitLock.current = true;
+    setQuestionSubmitting(true);
+    setQuestionDraftError("");
+    setQuestionSuccess("");
+    try {
+      const response = await submitConferenceHallQuestion(
+        conferenceSlug,
+        hallSlug,
+        question,
+      );
+      setQuestionDialogOpen(false);
+      setQuestionDraft("");
+      setQuestionSearch("");
+      setQuestionSearchInput("");
+      setQuestionPage(1);
+      setQuestionSuccess(response.message || "Your question was submitted.");
+      setQuestionRefresh((value) => value + 1);
+    } catch (cause) {
+      setQuestionDraftError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not submit your question. Please try again.",
+      );
+    } finally {
+      questionSubmitLock.current = false;
+      setQuestionSubmitting(false);
+    }
+  }
+
+  function handleQuestionSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setQuestionPage(1);
+    setQuestionSearch(questionSearchInput.trim());
+    setQuestionSuccess("");
+    setQuestionRefresh((value) => value + 1);
+  }
+
+  function openQuestionDialog() {
+    setQuestionDraft("");
+    setQuestionDraftError("");
+    setQuestionSuccess("");
+    setQuestionDialogOpen(true);
+  }
+
   return (
     <MemberPageFrame
       title={hall?.hallName || "Conference video"}
@@ -309,18 +487,18 @@ export function RegisteredHallPage() {
         </div>
       ) : !hall || hall.status !== "Active" ? (
         <div className="empty-note">This hall is no longer available.</div>
-      ) : !streamLink ? (
-        <div className="empty-note">
-          No stream is currently available for this hall.
-        </div>
-      ) : !validStream ? (
-        <div className="empty-note" role="alert">
-          This hall has an invalid stream link.
-        </div>
       ) : (
         <section className="member-section">
-          {/* <SectionHeading title={`${hall.hallName} video`} /> */}
-          <article className="video-detail-card registered-hall-video">
+          {!streamLink ? (
+            <div className="empty-note">
+              No stream is currently available for this hall.
+            </div>
+          ) : !validStream ? (
+            <div className="empty-note" role="alert">
+              This hall has an invalid stream link.
+            </div>
+          ) : (
+            <article className="video-detail-card registered-hall-video">
             <div className="video-detail-player">
               {!streamStarted ? (
                 <button
@@ -394,13 +572,15 @@ export function RegisteredHallPage() {
                     <ArrowDownToLine size={17} /> Agenda unavailable
                   </button>
                 )}
-                <button
-                  className="button button-primary registered-question-button"
-                  type="button"
-                  disabled
-                >
-                  <MessageCircle size={17} /> Ask a question
-                </button>
+                {details.conference.dynamicStatus === "Live" && (
+                  <button
+                    className="button button-primary registered-question-button"
+                    type="button"
+                    onClick={openQuestionDialog}
+                  >
+                    <MessageCircle size={17} /> Ask a question
+                  </button>
+                )}
               </div>
               {streamFailed && (
                 <p className="conference-action-error" role="alert">
@@ -409,7 +589,209 @@ export function RegisteredHallPage() {
                 </p>
               )}
             </div>
-          </article>
+            </article>
+          )}
+          <section className="registered-questions" aria-labelledby="registered-questions-title">
+            <div className="registered-questions-heading">
+              <div>
+                <span className="eyebrow">QUESTIONS FOR THIS HALL</span>
+                <h2 id="registered-questions-title">Your questions</h2>
+              </div>
+              {details.conference.dynamicStatus === "Live" &&
+                (!streamLink || !validStream) && (
+                  <button
+                    className="button button-primary registered-question-button"
+                    type="button"
+                    onClick={openQuestionDialog}
+                  >
+                    <MessageCircle size={17} /> Ask a question
+                  </button>
+                )}
+            </div>
+            {questionSuccess && (
+              <p className="conference-action-success" role="status">
+                {questionSuccess}
+              </p>
+            )}
+            <form className="registered-question-search" onSubmit={handleQuestionSearch}>
+              <div className="registered-question-search-field">
+                <Search size={17} aria-hidden="true" />
+                <input
+                  type="search"
+                  value={questionSearchInput}
+                  onChange={(event) => setQuestionSearchInput(event.target.value)}
+                  placeholder="Search your questions"
+                  aria-label="Search your submitted questions"
+                />
+                {questionSearchInput && (
+                  <button
+                    type="button"
+                    aria-label="Clear question search"
+                    onClick={() => {
+                      setQuestionSearchInput("");
+                      setQuestionSearch("");
+                      setQuestionPage(1);
+                    }}
+                  >
+                    <X size={16} />
+                  </button>
+                )}
+              </div>
+              <label className="registered-question-limit">
+                Per page
+                <select
+                  value={questionLimit}
+                  onChange={(event) => {
+                    setQuestionLimit(Number(event.target.value));
+                    setQuestionPage(1);
+                  }}
+                >
+                  <option value={10}>10</option>
+                  <option value={20}>20</option>
+                  <option value={50}>50</option>
+                </select>
+              </label>
+              <button className="button button-outline" type="submit">
+                Search
+              </button>
+            </form>
+            {questionsLoading ? (
+              <p className="registered-questions-state" role="status">
+                Loading your questions...
+              </p>
+            ) : questionsError ? (
+              <p className="conference-action-error" role="alert">
+                {questionsError}
+              </p>
+            ) : currentQuestions.length ? (
+              <>
+                <ul className="registered-question-list">
+                  {currentQuestions.map((question, index) => (
+                    <li key={question._id || `${question.createdAt || "question"}-${index}`}>
+                      <p>{question.question}</p>
+                      {question.createdAt && (
+                        <time dateTime={question.createdAt}>
+                          {questionDateLabel(question.createdAt)}
+                        </time>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <div className="registered-question-pagination">
+                  <span>
+                    Page {questionPagination?.page || questionPage} of {questionTotalPages}
+                    {typeof questionPagination?.total === "number" &&
+                      ` · ${questionPagination.total} total`}
+                  </span>
+                  <div>
+                    <button
+                      className="button button-outline"
+                      type="button"
+                      disabled={!questionHasPrevious || questionsLoading}
+                      onClick={() => setQuestionPage((page) => Math.max(1, page - 1))}
+                    >
+                      Previous
+                    </button>
+                    <button
+                      className="button button-outline"
+                      type="button"
+                      disabled={!questionHasNext || questionsLoading}
+                      onClick={() => setQuestionPage((page) => page + 1)}
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <p className="registered-questions-state">
+                {questionSearch
+                  ? "No submitted questions match your search."
+                  : "You have not submitted a question for this hall yet."}
+              </p>
+            )}
+          </section>
+          {questionDialogOpen && details.conference.dynamicStatus === "Live" && (
+            <div className="conference-question-overlay">
+              <section
+                className="conference-question-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="conference-question-title"
+                aria-describedby="conference-question-help"
+              >
+                <div className="conference-question-dialog-heading">
+                  <div>
+                    <span className="eyebrow">{hall.hallName}</span>
+                    <h2 id="conference-question-title">Ask a question</h2>
+                  </div>
+                  <button
+                    type="button"
+                    className="conference-question-close"
+                    aria-label="Close question dialog"
+                    disabled={questionSubmitting}
+                    onClick={() => {
+                      setQuestionDialogOpen(false);
+                      setQuestionDraft("");
+                      setQuestionDraftError("");
+                    }}
+                  >
+                    <X size={19} />
+                  </button>
+                </div>
+                <p id="conference-question-help" className="conference-question-help">
+                  Your question will be sent to the conference team. Keep it between 3 and 2,000 characters.
+                </p>
+                <form onSubmit={handleQuestionSubmit}>
+                  <label htmlFor="conference-question-text">Your question</label>
+                  <textarea
+                    id="conference-question-text"
+                    value={questionDraft}
+                    onChange={(event) => {
+                      setQuestionDraft(event.target.value);
+                      setQuestionDraftError("");
+                    }}
+                    placeholder="Type your question here..."
+                    maxLength={2000}
+                    rows={6}
+                    autoFocus
+                    disabled={questionSubmitting}
+                  />
+                  <div className="conference-question-form-meta">
+                    {questionDraftError ? (
+                      <span className="conference-action-error" role="alert">
+                        {questionDraftError}
+                      </span>
+                    ) : (
+                      <span>Be clear and concise.</span>
+                    )}
+                    <span>{questionDraft.length}/2000</span>
+                  </div>
+                  <div className="conference-question-dialog-actions">
+                    <button
+                      className="button button-outline"
+                      type="button"
+                      disabled={questionSubmitting}
+                      onClick={() => {
+                        setQuestionDialogOpen(false);
+                        setQuestionDraft("");
+                        setQuestionDraftError("");
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      className="button button-primary"
+                      type="submit"
+                      disabled={questionSubmitting}
+                    >
+                      {questionSubmitting ? "Submitting..." : "Submit question"}
+                    </button>
+                  </div>
+                </form>
+              </section>
+            </div>
+          )}
         </section>
       )}
     </MemberPageFrame>
