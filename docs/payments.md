@@ -1,18 +1,25 @@
-# Cashfree conference registration flow
+# Conference registration and Cashfree flow
 
-The User Side creates conference orders through `POST /api/payments/cashfree/create-order` and launches Cashfree hosted Checkout. The backend owns the registration and final payment status. The User Side resolves the member's registration through `GET /api/conference-registrations/my` when needed, then reads authoritative status from `GET /api/payments/:registrationId`. Free and Restricted registrations use `POST /api/conference-registrations/:conferenceId/register`.
+The User Side uses the authenticated API for conference registrations and Cashfree order verification. Conference detail and registered learning pages use the conference slug. Registration and payment detail requests use the registration slug. Coupon validation, registration submission, and Cashfree order creation still require the conference MongoDB ID.
 
-## Backend API contract
+## Endpoints used
 
-- `POST /api/payments/cashfree/create-order`
-- `POST /api/payments/cashfree/verify`
-- `GET /api/payments/:registrationId`
-- `GET /api/conference-registrations/my`
-- `POST /api/conference-registrations/:conferenceId/register`
-- `POST /api/conference-registrations/:conferenceId/validate-coupon`
+- `GET /api/conferences/public/slug/:slug` for public conference details.
+- `GET /api/conferences/slug/:slug/registered-details` for the registered conference, the current user's confirmed registration, and its halls.
+- `GET /api/conference-registrations/my` for the member's registration list.
+- `GET /api/conference-registrations/my/slug/:slug` for one registration by its registration slug.
+- `GET /api/payments/slug/:slug` for payment details by registration slug.
+- `POST /api/conference-registrations/:conferenceId/register` for Free and Restricted registrations.
+- `POST /api/conference-registrations/:conferenceId/validate-coupon` before Restricted registration.
+- `POST /api/payments/cashfree/create-order` for Paid conferences.
+- `POST /api/payments/cashfree/verify` with `{ "orderId": "..." }` after Cashfree Checkout returns.
 
-The User Side payment return handler is `/payment/return` and reads Cashfree's `registrationId` and `order_id` query parameters. Configure the backend Cashfree `return_url` as an absolute HTTPS URL on the deployed User Side origin, for example `https://<user-app-host>/payment/return?registrationId=<registrationId>&order_id={order_id}`. A path-only value such as `/payment/return?...` does not identify the User Side host to Cashfree. The frontend does not treat the redirect as confirmation and only shows success when the authenticated payment-status API returns both `registrationStatus: "Confirmed"` and `paymentStatus: "Success"`.
+Free registration omits the request body. Restricted registration first validates `{ "couponCode": "..." }`, then submits the same coupon code to the registration endpoint. A successful coupon validation does not complete the registration.
 
-The frontend never receives or stores Cashfree secret keys. `NEXT_PUBLIC_CASHFREE_MODE` defaults to `sandbox`; set it to `production` only when the backend creates orders using production Cashfree credentials. The frontend and backend Cashfree environments must match. The frontend sends the `paymentSessionId` returned by the create-order API directly to the SDK; it does not persist or reuse that session ID. Configure Cashfree API keys and the webhook in the backend/dashboard.
+Paid registration never calls the normal registration endpoint. The frontend sends the `paymentSessionId` returned by create-order to the Cashfree SDK and treats payment as confirmed only when the verify endpoint returns a registration with `registrationStatus: "Confirmed"` and `paymentStatus: "Success"`. A pending or otherwise incomplete verification response is not treated as payment success. The webhook is handled by the backend.
 
-Set `NEXT_PUBLIC_API_URL` to the backend origin without `/api`. The API client appends `/api` to requests exactly once. The frontend also accepts the older `NEXT_PUBLIC_API_BASE_URL` setting and normalizes it the same way. For example, `NEXT_PUBLIC_API_URL=https://backend.example.com` makes `GET /api/payments/:registrationId` resolve to `https://backend.example.com/api/payments/:registrationId`. The checkout writes redacted lifecycle diagnostics to the browser console; payment session IDs, access tokens, and API credentials are never logged.
+The frontend does not rely on a `slug` in the Cashfree create-order response. Registration and payment detail lookups use a registration slug when one is available from the member's registration data.
+
+`NEXT_PUBLIC_CASHFREE_MODE` defaults to `sandbox`; set it to `production` only when the backend creates orders with production Cashfree credentials. The frontend and backend Cashfree environments must match. Cashfree API keys and webhook configuration stay on the backend.
+
+Set `NEXT_PUBLIC_API_URL` to the backend origin without `/api`. The API client appends `/api` to requests exactly once. It also accepts the older `NEXT_PUBLIC_API_BASE_URL` setting and normalizes it the same way.

@@ -15,7 +15,11 @@ export type Conference = {
   attendees: number;
   details?: string;
 };
-export type ConferenceCardItem = Omit<Conference, "id"> & { id: string | number; apiId?: string };
+export type ConferenceCardItem = Omit<Conference, "id"> & {
+  id: string | number;
+  apiId?: string;
+  slug?: string;
+};
 export type Faculty = {
   id: number;
   name: string;

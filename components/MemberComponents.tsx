@@ -155,7 +155,7 @@ export function ConferenceCard({
         </div>
         <a
           className={`button conference-cta ${action === "view" ? "button-outline" : "button-primary"}`}
-          href={href || (action === "register" ? "/register" : action === "dashboard" && conference.type === "Paid" && !purchased ? `/member/checkout/conference/${conference.id}` : `/member/conferences/${conference.apiId || conference.id}`)}
+          href={href || (action === "register" ? "/register" : action === "dashboard" && conference.type === "Paid" && !purchased ? `/member/checkout/conference/${conference.apiId || conference.id}` : `/member/conferences/${encodeURIComponent(conference.slug || conference.apiId || String(conference.id))}`)}
         >
           {buttonText}
           {conference.status === "Live" && action === "dashboard" ? <Play size={14} fill="currentColor" /> : <ArrowRight size={15} />}

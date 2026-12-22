@@ -53,6 +53,7 @@ import {
   fetchMyRegistrations,
   type ConferenceRegistration,
 } from "@/lib/conference-registration";
+import { fetchPublicConferences } from "@/lib/public-conferences";
 import {
   ConferenceGridSkeleton,
   MemberPageSkeleton,
@@ -93,10 +94,7 @@ function usePurchasedLearning(email?: string): LearningEntitlements {
   const [entitlements, setEntitlements] =
     useState<LearningEntitlements>(EMPTY_ENTITLEMENTS);
   useEffect(() => {
-    if (!email) {
-      setEntitlements(EMPTY_ENTITLEMENTS);
-      return;
-    }
+    if (!email) return;
     let current = true;
     const demo = readDemoLearning(email);
     fetch("/api/member/my-learning", { cache: "no-store" })
@@ -134,7 +132,7 @@ function usePurchasedLearning(email?: string): LearningEntitlements {
       current = false;
     };
   }, [email]);
-  return entitlements;
+  return email ? entitlements : EMPTY_ENTITLEMENTS;
 }
 
 function useConfirmedConferenceRegistrations(member: Member | null) {
@@ -149,12 +147,49 @@ function useConfirmedConferenceRegistrations(member: Member | null) {
   useEffect(() => {
     if (!member) return;
     let active = true;
-    fetchMyRegistrations()
-      .then((items) => {
+    Promise.all([
+      fetchMyRegistrations(),
+      fetchPublicConferences({ type: "All" }).catch(() => null),
+    ])
+      .then(([items, conferencesResponse]) => {
         if (active) {
+          const conferenceById = new Map(
+            (conferencesResponse?.data || []).map((conference) => [conference._id, conference]),
+          );
+          const enriched: ConferenceRegistration[] = items.map((registration) => {
+            const conferenceId = conferenceIdFromRegistration(registration);
+            const publicConference = conferenceById.get(conferenceId);
+            if (!publicConference) return registration;
+            if (typeof registration.conferenceId === "object") {
+              return {
+                ...registration,
+                conferenceId: {
+                  ...registration.conferenceId,
+                  slug: registration.conferenceId.slug || publicConference.slug,
+                },
+              };
+            }
+            return {
+              ...registration,
+              conferenceId: {
+                _id: conferenceId,
+                slug: publicConference.slug,
+                conferenceName: publicConference.conferenceName,
+                startDateTime: publicConference.startDateTime,
+                endDateTime: publicConference.endDateTime,
+                venue: publicConference.venue,
+                conferenceType: publicConference.conferenceType,
+                amount: publicConference.amount ?? undefined,
+                banner: publicConference.banner,
+                image: publicConference.image,
+                status: publicConference.dynamicStatus || ("Unknown" as const),
+                dynamicStatus: publicConference.dynamicStatus,
+              },
+            };
+          });
           setResult({
             key,
-            registrations: items.filter(canAccessConferenceRegistration),
+            registrations: enriched.filter(canAccessConferenceRegistration),
             loading: false,
             error: "",
           });
@@ -350,16 +385,6 @@ function featuredConferences(conferences: Conference[]) {
     ],
   );
   return [live[0], upcoming[0], live[1], upcoming[1]];
-}
-
-function allLearningConferences(conferences: Conference[]) {
-  const items = new Map(
-    conferences.map((conference) => [conference.id, conference]),
-  );
-  for (const conference of featuredConferences(conferences)) {
-    items.set(conference.id, conference);
-  }
-  return Array.from(items.values());
 }
 
 const DUMMY_HALL_SESSIONS: {
@@ -699,8 +724,9 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
           );
           return;
         }
-        const { password: _password, ...savedProfile } = existing;
-        profile = savedProfile;
+        profile = Object.fromEntries(
+          Object.entries(existing).filter(([key]) => key !== "password"),
+        ) as Member;
       }
       setPendingMember(profile);
       setOtpSent(true);
@@ -1018,7 +1044,7 @@ export function MemberDashboard() {
                 key={registration._id}
                 conference={conferenceCardFromRegistration(registration)}
                 action="view"
-                href={`/member/learning/conferences/${encodeURIComponent(conferenceIdFromRegistration(registration))}`}
+                href={registeredConferenceHref(registration)}
               />
             ))}
           </div>
@@ -1734,7 +1760,7 @@ export function LearningPage() {
                     key={registration._id}
                     conference={conferenceCardFromRegistration(registration)}
                     action="view"
-                    href={`/member/learning/conferences/${encodeURIComponent(conferenceIdFromRegistration(registration))}`}
+                    href={registeredConferenceHref(registration)}
                   />
                 ))}
               </div>
@@ -1781,6 +1807,7 @@ function conferenceCardFromRegistration(
   return {
     id,
     apiId: id,
+    slug: conference?.slug,
     name: conference?.conferenceName || "Registered Conference",
     start: formatDateTime(startDateTime) || "Date to be announced",
     end: formatDateTime(endDateTime) || undefined,
@@ -1798,6 +1825,15 @@ function conferenceCardFromRegistration(
     status: conference?.status || conference?.dynamicStatus || "Unknown",
     attendees: 0,
   };
+}
+
+function registeredConferenceHref(registration: ConferenceRegistration) {
+  const conference = typeof registration.conferenceId === "object"
+    ? registration.conferenceId
+    : null;
+  return conference?.slug
+    ? `/member/learning/conferences/${encodeURIComponent(conference.slug)}`
+    : "/member/conferences?status=Past";
 }
 
 export function ProfilePage() {

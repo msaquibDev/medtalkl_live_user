@@ -7,6 +7,7 @@ export { conferenceCategory } from "@/lib/conference-time";
 
 export type PublicConference = {
   _id: string;
+  slug: string;
   id?: string;
   conferenceName: string;
   specialityId?: string | { _id: string; specialityName: string };
@@ -42,6 +43,7 @@ export function toConferenceCard(
   return {
     id: item.id || item._id,
     apiId: item.id || item._id,
+    slug: item.slug,
     name: item.conferenceName,
     start: start || "Date to be announced",
     end: end || undefined,
@@ -83,9 +85,12 @@ export async function fetchPublicConferences({
   return userApi<PublicConferenceResponse>(path);
 }
 
-export async function fetchPublicConference(id: string) {
+export async function fetchPublicConference(slug: string) {
   const response = await userApi<{ success: boolean; message: string; data: PublicConference }>(
-    `/conferences/public/${encodeURIComponent(id)}`,
+    `/conferences/public/slug/${encodeURIComponent(slug)}`,
   );
+  if (response?.success !== true || !response.data?._id || !response.data.slug) {
+    throw new Error(response?.message || "The conference details response was incomplete.");
+  }
   return response.data;
 }

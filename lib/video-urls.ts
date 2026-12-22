@@ -26,3 +26,12 @@ export function isDirectVideoUrl(link: string) {
     return false;
   }
 }
+
+export function isHttpStreamUrl(link: string) {
+  try {
+    const url = new URL(link);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
