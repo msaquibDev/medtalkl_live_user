@@ -49,7 +49,9 @@ export async function fetchRegisteredConferenceDetails(conferenceSlug: string) {
     !response.data.registration ||
     !Array.isArray(response.data.halls)
   ) {
-    throw new Error(response?.message || "The registered conference response was incomplete.");
+    throw new Error(
+      response?.message || "The registered conference response was incomplete.",
+    );
   }
   return response.data;
 }
