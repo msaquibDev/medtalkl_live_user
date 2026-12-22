@@ -3,7 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   ArrowDownToLine,
   ArrowLeft,
@@ -29,11 +35,7 @@ import {
   conferenceCategory,
   type ConferenceCategory,
 } from "@/lib/conference-time";
-import {
-  currentUser,
-  getAccessToken,
-  memberFromUser,
-} from "@/lib/user-auth";
+import { currentUser, getAccessToken, memberFromUser } from "@/lib/user-auth";
 import { useMemberSession } from "@/components/MemberComponents";
 import {
   createCashfreeOrder,
@@ -308,7 +310,7 @@ export function PublicConferenceListing() {
   return (
     <PublicMemberPageFrame
       title={`${status} conferences`}
-      intro="Explore medical meetings using their published schedule. Times are shown in 24-hour format."
+      // intro="Explore medical meetings using their published schedule. Times are shown in 24-hour format."
       active="conferences"
     >
       <form className="conference-search" role="search" onSubmit={submitSearch}>
@@ -414,7 +416,13 @@ export function PublicConferenceDetail() {
   const [actionError, setActionError] = useState("");
   const [paymentCheck, setPaymentCheck] = useState(0);
   const [paymentStatus, setPaymentStatus] = useState<
-    "idle" | "pending" | "success" | "failed" | "cancelled" | "missing" | "error"
+    | "idle"
+    | "pending"
+    | "success"
+    | "failed"
+    | "cancelled"
+    | "missing"
+    | "error"
   >("idle");
   const [result, setResult] = useState<{
     id: string;
@@ -512,7 +520,9 @@ export function PublicConferenceDetail() {
     if (!getAccessToken()) return;
     if (!record) return;
     const storedOrderId = sessionStorage.getItem(CASHFREE_ORDER_KEY);
-    const storedConferenceSlug = sessionStorage.getItem(CASHFREE_CONFERENCE_SLUG_KEY);
+    const storedConferenceSlug = sessionStorage.getItem(
+      CASHFREE_CONFERENCE_SLUG_KEY,
+    );
     const query = new URLSearchParams(window.location.search);
     const queryOrderId = query.get("order_id");
     const orderId = queryOrderId || storedOrderId;
@@ -561,7 +571,9 @@ export function PublicConferenceDetail() {
           setActionError(result.message);
         } else {
           setPaymentStatus("pending");
-          setActionMessage("Payment is pending. Check its status again before retrying.");
+          setActionMessage(
+            "Payment is pending. Check its status again before retrying.",
+          );
           clearStoredCashfreeOrder(orderId);
         }
       })
@@ -582,22 +594,31 @@ export function PublicConferenceDetail() {
     };
   }, [paymentCheck, record, slug]);
 
-  const ensureAuthenticated = useCallback(async (intent: string, coupon = "") => {
-    try {
-      const user = await currentUser();
-      setMember(memberFromUser(user));
-      return true;
-    } catch {
-      const returnParams = new URLSearchParams({ register: intent });
-      if (coupon) returnParams.set("coupon", coupon);
-      const returnUrl = `/member/conferences/${slug}?${returnParams.toString()}`;
-      router.push(`/login?next=${encodeURIComponent(returnUrl)}`);
-      return false;
-    }
-  }, [router, setMember, slug]);
+  const ensureAuthenticated = useCallback(
+    async (intent: string, coupon = "") => {
+      try {
+        const user = await currentUser();
+        setMember(memberFromUser(user));
+        return true;
+      } catch {
+        const returnParams = new URLSearchParams({ register: intent });
+        if (coupon) returnParams.set("coupon", coupon);
+        const returnUrl = `/member/conferences/${slug}?${returnParams.toString()}`;
+        router.push(`/login?next=${encodeURIComponent(returnUrl)}`);
+        return false;
+      }
+    },
+    [router, setMember, slug],
+  );
 
   const handleFreeRegistration = useCallback(async () => {
-    if (processing || actionLock.current || !(await ensureAuthenticated("free")) || !record?._id) return;
+    if (
+      processing ||
+      actionLock.current ||
+      !(await ensureAuthenticated("free")) ||
+      !record?._id
+    )
+      return;
     actionLock.current = true;
     setProcessing(true);
     setActionError("");
@@ -611,7 +632,10 @@ export function PublicConferenceDetail() {
         response.data.paymentStatus !== "NotRequired" ||
         response.data.amount !== 0
       ) {
-        throw new Error(response?.message || "The free registration response did not confirm a zero-amount registration.");
+        throw new Error(
+          response?.message ||
+            "The free registration response did not confirm a zero-amount registration.",
+        );
       }
       setRegistration(response.data);
       setActionMessage("Registration confirmed.");
@@ -622,7 +646,9 @@ export function PublicConferenceDetail() {
           ? cause.message
           : "Could not complete registration.";
       if (/already registered/i.test(message)) {
-        const existing = await findExistingRegistration(record._id).catch(() => null);
+        const existing = await findExistingRegistration(record._id).catch(
+          () => null,
+        );
         if (existing) {
           setRegistration(existing);
           setActionMessage(
@@ -642,62 +668,73 @@ export function PublicConferenceDetail() {
     }
   }, [ensureAuthenticated, processing, record]);
 
-  const handleRestrictedRegistration = useCallback(async (couponInput?: string) => {
-    if (processing || actionLock.current) return;
-    const coupon = (couponInput ?? couponCode).trim();
-    if (!(await ensureAuthenticated("restricted", coupon)) || !record?._id) return;
-    if (!coupon) {
-      setActionError("Enter a coupon code.");
-      return;
-    }
-    actionLock.current = true;
-    setProcessing(true);
-    setActionError("");
-    setActionMessage("");
-    try {
-      const validation = await validateConferenceCoupon(record._id, coupon);
-      setActionMessage(validation.message || "Coupon is valid. Completing registration.");
-      const response = await registerFreeOrRestricted(record._id, coupon);
-      if (
-        response?.success !== true ||
-        response.data?.conferenceType !== "Restricted" ||
-        response.data.registrationStatus !== "Confirmed" ||
-        response.data.paymentStatus !== "NotRequired"
-      ) {
-        throw new Error(response?.message || "The restricted registration response did not confirm a zero-amount registration.");
+  const handleRestrictedRegistration = useCallback(
+    async (couponInput?: string) => {
+      if (processing || actionLock.current) return;
+      const coupon = (couponInput ?? couponCode).trim();
+      if (!(await ensureAuthenticated("restricted", coupon)) || !record?._id)
+        return;
+      if (!coupon) {
+        setActionError("Enter a coupon code.");
+        return;
       }
-      setRegistration(response.data);
-      setActionMessage("Coupon accepted. Registration confirmed.");
-      window.dispatchEvent(new Event("medtalk:learning-updated"));
-    } catch (cause) {
-      const message =
-        cause instanceof Error
-          ? cause.message
-          : "Coupon or registration failed.";
-      if (/already registered/i.test(message)) {
-        const existing = await findExistingRegistration(record._id).catch(() => null);
-        if (existing) {
-          setRegistration(existing);
-          if (
-            existing.registrationStatus === "Confirmed" &&
-            existing.paymentStatus === "NotRequired"
-          ) {
-            setActionMessage("You are already registered.");
-            setActionError("");
+      actionLock.current = true;
+      setProcessing(true);
+      setActionError("");
+      setActionMessage("");
+      try {
+        const validation = await validateConferenceCoupon(record._id, coupon);
+        setActionMessage(
+          validation.message || "Coupon is valid. Completing registration.",
+        );
+        const response = await registerFreeOrRestricted(record._id, coupon);
+        if (
+          response?.success !== true ||
+          response.data?.conferenceType !== "Restricted" ||
+          response.data.registrationStatus !== "Confirmed" ||
+          response.data.paymentStatus !== "NotRequired"
+        ) {
+          throw new Error(
+            response?.message ||
+              "The restricted registration response did not confirm a zero-amount registration.",
+          );
+        }
+        setRegistration(response.data);
+        setActionMessage("Coupon accepted. Registration confirmed.");
+        window.dispatchEvent(new Event("medtalk:learning-updated"));
+      } catch (cause) {
+        const message =
+          cause instanceof Error
+            ? cause.message
+            : "Coupon or registration failed.";
+        if (/already registered/i.test(message)) {
+          const existing = await findExistingRegistration(record._id).catch(
+            () => null,
+          );
+          if (existing) {
+            setRegistration(existing);
+            if (
+              existing.registrationStatus === "Confirmed" &&
+              existing.paymentStatus === "NotRequired"
+            ) {
+              setActionMessage("You are already registered.");
+              setActionError("");
+            } else {
+              setActionError(message);
+            }
           } else {
             setActionError(message);
           }
         } else {
           setActionError(message);
         }
-      } else {
-        setActionError(message);
+      } finally {
+        actionLock.current = false;
+        setProcessing(false);
       }
-    } finally {
-      actionLock.current = false;
-      setProcessing(false);
-    }
-  }, [couponCode, ensureAuthenticated, processing, record]);
+    },
+    [couponCode, ensureAuthenticated, processing, record],
+  );
 
   const handlePaidRegistration = useCallback(async () => {
     if (
@@ -725,10 +762,14 @@ export function PublicConferenceDetail() {
       }
       const storedOrderId = sessionStorage.getItem(CASHFREE_ORDER_KEY);
       if (storedOrderId) {
-        const storedConferenceSlug = sessionStorage.getItem(CASHFREE_CONFERENCE_SLUG_KEY);
+        const storedConferenceSlug = sessionStorage.getItem(
+          CASHFREE_CONFERENCE_SLUG_KEY,
+        );
         if (storedConferenceSlug === slug) {
           setPaymentStatus("pending");
-          setActionError("Checking the existing payment before starting another checkout.");
+          setActionError(
+            "Checking the existing payment before starting another checkout.",
+          );
           setPaymentCheck((attempt) => attempt + 1);
           return;
         }
@@ -761,7 +802,9 @@ export function PublicConferenceDetail() {
           clearStoredCashfreeOrder(order.orderId);
         } else if (verified.type === "pending") {
           setPaymentStatus("pending");
-          setActionMessage("Cashfree has not confirmed payment yet. Check its status before retrying.");
+          setActionMessage(
+            "Cashfree has not confirmed payment yet. Check its status before retrying.",
+          );
         } else {
           setPaymentStatus("error");
           setActionError(verified.message);
@@ -772,7 +815,9 @@ export function PublicConferenceDetail() {
         cause instanceof Error ? cause.message : "Could not start payment.";
       if (createdOrderId) setPaymentStatus("error");
       if (/already|exists|payment is completed/i.test(message)) {
-        const existing = await findExistingRegistration(record._id).catch(() => null);
+        const existing = await findExistingRegistration(record._id).catch(
+          () => null,
+        );
         if (
           existing?.registrationStatus === "Confirmed" &&
           existing.paymentStatus === "Success"
@@ -836,10 +881,7 @@ export function PublicConferenceDetail() {
       return;
     }
     queueMicrotask(() => {
-      if (
-        registrationIntent === "free" &&
-        record.conferenceType === "Free"
-      ) {
+      if (registrationIntent === "free" && record.conferenceType === "Free") {
         registrationActions.current?.free();
       } else if (
         registrationIntent === "restricted" &&
@@ -874,16 +916,22 @@ export function PublicConferenceDetail() {
   const schedule = conference
     ? `${conference.start}${conference.end ? ` - ${conference.end}` : ""}`
     : "Dates to be announced";
-  const amountLabel = record?.conferenceType === "Paid" && typeof record.amount === "number"
-    ? new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(record.amount)
-    : record?.conferenceType === "Restricted"
-      ? "Coupon access"
-      : "Free";
+  const amountLabel =
+    record?.conferenceType === "Paid" && typeof record.amount === "number"
+      ? new Intl.NumberFormat("en-IN", {
+          style: "currency",
+          currency: "INR",
+          maximumFractionDigits: 0,
+        }).format(record.amount)
+      : record?.conferenceType === "Restricted"
+        ? "Coupon access"
+        : "Free";
   const registrationConfirmed =
     !registrationLoading &&
     (paymentStatus === "success" ||
       (registration?.registrationStatus === "Confirmed" &&
-        (registration.paymentStatus === "Success" || registration.paymentStatus === "NotRequired")));
+        (registration.paymentStatus === "Success" ||
+          registration.paymentStatus === "NotRequired")));
 
   return (
     <main className="promo-detail-page public-conference-detail-page">
@@ -937,7 +985,12 @@ export function PublicConferenceDetail() {
               )}
               {conference.agenda && (
                 <div className="promo-agenda-action">
-                  <a className="button button-outline" href={conference.agenda} target="_blank" rel="noreferrer">
+                  <a
+                    className="button button-outline"
+                    href={conference.agenda}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
                     <ArrowDownToLine size={16} /> Download brochure
                   </a>
                 </div>
@@ -948,11 +1001,15 @@ export function PublicConferenceDetail() {
                 {conference.venue}
               </p>
             </div>
-            <aside className={`promo-join-card${registrationConfirmed ? " promo-join-card-confirmed" : ""}`}>
+            <aside
+              className={`promo-join-card${registrationConfirmed ? " promo-join-card-confirmed" : ""}`}
+            >
               {registrationConfirmed ? (
                 <>
                   <div className="promo-confirmed-heading">
-                    <span className="promo-confirmed-icon"><CheckCircle2 size={27} /></span>
+                    <span className="promo-confirmed-icon">
+                      <CheckCircle2 size={27} />
+                    </span>
                     <div>
                       <span className="eyebrow">REGISTRATION CONFIRMED</span>
                       <h2>You’re in.</h2>
@@ -960,13 +1017,23 @@ export function PublicConferenceDetail() {
                   </div>
                   <p>Your registration for {conference.name} is confirmed.</p>
                   <div className="promo-confirmed-meta">
-                    <span>{conference.type === "Paid" ? "Payment received" : "Access type"}</span>
+                    <span>
+                      {conference.type === "Paid"
+                        ? "Payment received"
+                        : "Access type"}
+                    </span>
                     <strong>{amountLabel}</strong>
                   </div>
-                  <Link className="button button-primary promo-join-button" href="/member/learning">
+                  <Link
+                    className="button button-primary promo-join-button"
+                    href="/member/learning"
+                  >
                     View in My Learning <ArrowRight size={19} />
                   </Link>
-                  <span className="promo-join-note">Your conference access is available in your learning library.</span>
+                  <span className="promo-join-note">
+                    Your conference access is available in your learning
+                    library.
+                  </span>
                 </>
               ) : (
                 <>
@@ -979,12 +1046,21 @@ export function PublicConferenceDetail() {
                   </p>
                   <strong className="promo-amount">{amountLabel}</strong>
                   {registrationLoading ? (
-                    <button className="button button-primary promo-join-button" type="button" disabled>
+                    <button
+                      className="button button-primary promo-join-button"
+                      type="button"
+                      disabled
+                    >
                       Checking registration...
                     </button>
                   ) : conference.type === "Restricted" ? (
                     <>
-                      <label className="promo-coupon-label" htmlFor="conference-coupon">Coupon code</label>
+                      <label
+                        className="promo-coupon-label"
+                        htmlFor="conference-coupon"
+                      >
+                        Coupon code
+                      </label>
                       <input
                         id="conference-coupon"
                         className="promo-coupon-input"
@@ -993,14 +1069,32 @@ export function PublicConferenceDetail() {
                         placeholder="Enter your coupon code"
                         disabled={processing}
                       />
-                      <button className="button button-primary promo-join-button" type="button" onClick={() => void handleRestrictedRegistration()} disabled={processing}>
-                        {processing ? "Validating..." : member ? "Validate & Register" : "Join now"}
+                      <button
+                        className="button button-primary promo-join-button"
+                        type="button"
+                        onClick={() => void handleRestrictedRegistration()}
+                        disabled={processing}
+                      >
+                        {processing
+                          ? "Validating..."
+                          : member
+                            ? "Validate & Register"
+                            : "Join now"}
                         <ArrowRight size={19} />
                       </button>
                     </>
                   ) : conference.type === "Free" ? (
-                    <button className="button button-primary promo-join-button" type="button" onClick={handleFreeRegistration} disabled={processing}>
-                      {processing ? "Registering..." : member ? "Register for free" : "Join now"}
+                    <button
+                      className="button button-primary promo-join-button"
+                      type="button"
+                      onClick={handleFreeRegistration}
+                      disabled={processing}
+                    >
+                      {processing
+                        ? "Registering..."
+                        : member
+                          ? "Register for free"
+                          : "Join now"}
                       <ArrowRight size={19} />
                     </button>
                   ) : (
@@ -1008,7 +1102,11 @@ export function PublicConferenceDetail() {
                       className="button button-primary promo-join-button"
                       type="button"
                       onClick={handlePaidRegistration}
-                      disabled={processing || paymentStatus === "pending" || paymentStatus === "error"}
+                      disabled={
+                        processing ||
+                        paymentStatus === "pending" ||
+                        paymentStatus === "error"
+                      }
                     >
                       {processing
                         ? "Processing..."
@@ -1020,13 +1118,26 @@ export function PublicConferenceDetail() {
                       <ArrowRight size={19} />
                     </button>
                   )}
-                  {(paymentStatus === "error" || paymentStatus === "pending") && (
-                    <button className="button button-outline promo-status-button" type="button" onClick={() => setPaymentCheck((attempt) => attempt + 1)}>
+                  {(paymentStatus === "error" ||
+                    paymentStatus === "pending") && (
+                    <button
+                      className="button button-outline promo-status-button"
+                      type="button"
+                      onClick={() => setPaymentCheck((attempt) => attempt + 1)}
+                    >
                       Check payment status
                     </button>
                   )}
-                  {actionMessage && <p className="conference-action-success" role="status">{actionMessage}</p>}
-                  {actionError && <p className="conference-action-error" role="alert">{actionError}</p>}
+                  {actionMessage && (
+                    <p className="conference-action-success" role="status">
+                      {actionMessage}
+                    </p>
+                  )}
+                  {actionError && (
+                    <p className="conference-action-error" role="alert">
+                      {actionError}
+                    </p>
+                  )}
                   {!member && (
                     <span className="promo-join-note">
                       Sign in or create an account to continue.
