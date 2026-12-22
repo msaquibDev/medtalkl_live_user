@@ -173,7 +173,7 @@ export function RegisteredConferencePage() {
                     >
                       <div className="hall-card-thumbnail">
                         <Image
-                          src={conferencePoster}
+                          src={hall.videoThumbnail?.trim() || conferencePoster}
                           alt=""
                           fill
                           sizes="(max-width: 700px) 50vw, 320px"
@@ -235,6 +235,7 @@ export function RegisteredHallPage() {
   const hlsStream = validStream && isHlsStreamUrl(streamLink);
   const name = conferenceName(details);
   const poster =
+    hall?.videoThumbnail?.trim() ||
     details?.conference.banner ||
     details?.conference.image ||
     "/conference-placeholder.svg";

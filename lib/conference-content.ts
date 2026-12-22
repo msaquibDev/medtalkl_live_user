@@ -11,6 +11,7 @@ export type ConferenceHall = {
   slug: string;
   hallName: string;
   streamLink?: string | null;
+  videoThumbnail?: string | null;
   status: "Active" | "Inactive";
   createdAt?: string;
   updatedAt?: string;
