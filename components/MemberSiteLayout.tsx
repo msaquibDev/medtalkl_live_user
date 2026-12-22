@@ -76,7 +76,7 @@ export function MemberHeader({
               <Link href="/member/dashboard" onClick={closeMenu}>
                 Home
               </Link>
-              <Link href="/member/conferences?status=Live" onClick={closeMenu}>
+              <Link href="/member/conferences?status=All" onClick={closeMenu}>
                 Conferences
               </Link>
               <Link href="/member/faculty" onClick={closeMenu}>

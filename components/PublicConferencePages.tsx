@@ -54,6 +54,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 const PAGE_SIZE = 12;
 const CATEGORIES: ConferenceCategory[] = ["Live", "Upcoming", "Past"];
+const LISTING_STATUSES = ["All", ...CATEGORIES] as const;
+type ConferenceListStatus = (typeof LISTING_STATUSES)[number];
 const CASHFREE_ORDER_KEY = "medtalk-cashfree-order";
 const CASHFREE_REGISTRATION_KEY = "medtalk-cashfree-registration";
 const CASHFREE_CONFERENCE_KEY = "medtalk-cashfree-conference";
@@ -221,10 +223,10 @@ export function PublicConferenceListing() {
   const search = useSearchParams();
   const router = useRouter();
   const statusValue = search.get("status") || "Upcoming";
-  const status: ConferenceCategory = CATEGORIES.includes(
-    statusValue as ConferenceCategory,
+  const status: ConferenceListStatus = LISTING_STATUSES.includes(
+    statusValue as ConferenceListStatus,
   )
-    ? (statusValue as ConferenceCategory)
+    ? (statusValue as ConferenceListStatus)
     : "Upcoming";
   const query = search.get("q") || "";
   const page = Math.max(1, Number.parseInt(search.get("page") || "1", 10) || 1);
@@ -275,7 +277,7 @@ export function PublicConferenceListing() {
 
   const categorized = records.flatMap((record) => {
     const category = conferenceCategory(record, now);
-    return category === status
+    return status === "All" || category === status
       ? [{ record, card: toConferenceCard(record, category) }]
       : [];
   });
@@ -288,7 +290,7 @@ export function PublicConferenceListing() {
   );
 
   const listingHref = (
-    nextStatus: ConferenceCategory,
+    nextStatus: ConferenceListStatus,
     nextPage = 1,
     nextQuery = query,
   ) => {
@@ -309,7 +311,7 @@ export function PublicConferenceListing() {
 
   return (
     <PublicMemberPageFrame
-      title={`${status} conferences`}
+      title={status === "All" ? "All conferences" : `${status} conferences`}
       // intro="Explore medical meetings using their published schedule. Times are shown in 24-hour format."
       active="conferences"
     >
@@ -341,6 +343,18 @@ export function PublicConferenceListing() {
           Search
         </button>
       </form>
+      <nav className="filter-tabs conference-filter-tabs" aria-label="Conference status">
+        {LISTING_STATUSES.map((item) => (
+          <Link
+            key={item}
+            href={listingHref(item)}
+            className={status === item ? "selected" : ""}
+            aria-current={status === item ? "page" : undefined}
+          >
+            {item === "All" ? "All conferences" : item}
+          </Link>
+        ))}
+      </nav>
       {loading ? (
         <ConferenceGridSkeleton count={8} />
       ) : error ? (
@@ -385,7 +399,9 @@ export function PublicConferenceListing() {
         <div className="empty-note">
           {query
             ? `No conferences match “${query}”.`
-            : `No ${status.toLowerCase()} conferences are available on this page.`}
+            : status === "All"
+              ? "No conferences are available on this page."
+              : `No ${status.toLowerCase()} conferences are available on this page.`}
         </div>
       )}
     </PublicMemberPageFrame>

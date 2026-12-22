@@ -3,18 +3,34 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Play, Video } from "lucide-react";
+import {
+  ArrowDownToLine,
+  ArrowLeft,
+  ArrowRight,
+  MessageCircle,
+  Play,
+  Video,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   HallGridSkeleton,
   VideoPlayerSkeleton,
 } from "@/components/MemberLoadingSkeletons";
-import { MemberPageFrame, SectionHeading, useMemberGuard } from "@/components/MemberComponents";
+import {
+  MemberPageFrame,
+  SectionHeading,
+  useMemberGuard,
+} from "@/components/MemberComponents";
 import {
   fetchRegisteredConferenceDetails,
   type RegisteredConferenceDetails,
 } from "@/lib/conference-content";
-import { isDirectVideoUrl, isHlsStreamUrl, isHttpStreamUrl, videoEmbedUrl } from "@/lib/video-urls";
+import {
+  isDirectVideoUrl,
+  isHlsStreamUrl,
+  isHttpStreamUrl,
+  videoEmbedUrl,
+} from "@/lib/video-urls";
 
 type LoadState<T> = {
   key: string;
@@ -38,7 +54,8 @@ function useRegisteredDetails(conferenceSlug: string) {
     let active = true;
     fetchRegisteredConferenceDetails(conferenceSlug)
       .then((details) => {
-        if (active) setState({ key, value: details, loading: false, error: "" });
+        if (active)
+          setState({ key, value: details, loading: false, error: "" });
       })
       .catch((cause) => {
         if (active) {
@@ -46,7 +63,10 @@ function useRegisteredDetails(conferenceSlug: string) {
             key,
             value: null,
             loading: false,
-            error: cause instanceof Error ? cause.message : "Could not load registered conference details.",
+            error:
+              cause instanceof Error
+                ? cause.message
+                : "Could not load registered conference details.",
           });
         }
       });
@@ -75,11 +95,18 @@ function conferenceName(details: RegisteredConferenceDetails | null) {
 }
 
 export function RegisteredConferencePage() {
-  const { conferenceId: conferenceSlug } = useParams<{ conferenceId: string }>();
+  const { conferenceId: conferenceSlug } = useParams<{
+    conferenceId: string;
+  }>();
   const { details, loading, error } = useRegisteredDetails(conferenceSlug);
   const allowed = !!details && hasConfirmedAccess(details);
   const conference = details?.conference;
-  const halls = details?.halls.filter((hall) => hall.status === "Active" && Boolean(hall.slug)) || [];
+  const conferencePoster =
+    conference?.banner || conference?.image || "/conference-placeholder.svg";
+  const halls =
+    details?.halls.filter(
+      (hall) => hall.status === "Active" && Boolean(hall.slug),
+    ) || [];
 
   return (
     <MemberPageFrame
@@ -96,7 +123,9 @@ export function RegisteredConferencePage() {
           <HallGridSkeleton />
         </div>
       ) : error ? (
-        <div className="empty-note" role="alert">{error}</div>
+        <div className="empty-note" role="alert">
+          {error}
+        </div>
       ) : !details || !allowed ? (
         <div className="empty-note" role="alert">
           A confirmed registration is required to access this conference.
@@ -107,7 +136,11 @@ export function RegisteredConferencePage() {
             <article className="conference-learning-banner">
               <div className="conference-learning-banner-image">
                 <Image
-                  src={conference.banner || conference.image || "/conference-placeholder.svg"}
+                  src={
+                    conference.banner ||
+                    conference.image ||
+                    "/conference-placeholder.svg"
+                  }
                   alt={`${conference.conferenceName} banner`}
                   fill
                   sizes="(max-width: 700px) 92vw, 1100px"
@@ -115,7 +148,9 @@ export function RegisteredConferencePage() {
                 />
               </div>
               <div>
-                <span className="eyebrow">{conference.conferenceType} CONFERENCE</span>
+                <span className="eyebrow">
+                  {conference.conferenceType} CONFERENCE
+                </span>
                 <h2>{conference.conferenceName}</h2>
                 <p>{conference.venue || "Venue to be announced"}</p>
               </div>
@@ -126,7 +161,8 @@ export function RegisteredConferencePage() {
             {halls.length ? (
               <>
                 <p className="conference-learning-note">
-                  Each active hall is shown with its available stream from the conference program.
+                  Each active hall is shown with its available stream from the
+                  conference program.
                 </p>
                 <div className="learning-grid hall-grid">
                   {halls.map((hall) => (
@@ -136,20 +172,42 @@ export function RegisteredConferencePage() {
                       key={hall._id}
                     >
                       <div className="hall-card-thumbnail">
-                        <span className="hall-card-play"><Play size={22} fill="currentColor" /></span>
-                        <span className="hall-card-stream"><Video size={15} /> {hall.streamLink ? "Available stream" : "No stream yet"}</span>
+                        <Image
+                          src={conferencePoster}
+                          alt=""
+                          fill
+                          sizes="(max-width: 700px) 50vw, 320px"
+                          unoptimized
+                        />
+                        <span
+                          className="hall-card-thumbnail-shade"
+                          aria-hidden="true"
+                        />
+                        <span className="hall-card-play">
+                          <Play size={22} fill="currentColor" />
+                        </span>
+                        <span className="hall-card-stream">
+                          <Video size={15} />{" "}
+                          {hall.streamLink
+                            ? "Available stream"
+                            : "No stream yet"}
+                        </span>
                       </div>
                       <div className="hall-card-copy">
                         <span className="eyebrow">CONFERENCE HALL</span>
                         <h3>{hall.hallName}</h3>
-                        <span className="hall-card-action">View video <ArrowRight size={15} /></span>
+                        <span className="hall-card-action">
+                          View video <ArrowRight size={15} />
+                        </span>
                       </div>
                     </Link>
                   ))}
                 </div>
               </>
             ) : (
-              <div className="empty-note">No active halls are available for this conference yet.</div>
+              <div className="empty-note">
+                No active halls are available for this conference yet.
+              </div>
             )}
           </section>
         </>
@@ -168,15 +226,21 @@ export function RegisteredHallPage() {
   const hall = details?.halls.find((item) => item.slug === hallSlug) || null;
   const streamLink = hall?.streamLink?.trim() || "";
   const [failedStream, setFailedStream] = useState("");
+  const [startedStream, setStartedStream] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const streamStarted = startedStream === streamLink && Boolean(streamLink);
   const streamFailed = failedStream === streamLink && Boolean(streamLink);
   const validStream = isHttpStreamUrl(streamLink);
   const directVideo = validStream && isDirectVideoUrl(streamLink);
   const hlsStream = validStream && isHlsStreamUrl(streamLink);
   const name = conferenceName(details);
+  const poster =
+    details?.conference.banner ||
+    details?.conference.image ||
+    "/conference-placeholder.svg";
 
   useEffect(() => {
-    if (!hlsStream || !streamLink) return;
+    if (!hlsStream || !streamLink || !streamStarted) return;
     const video = videoRef.current;
     if (!video) return;
 
@@ -218,7 +282,7 @@ export function RegisteredHallPage() {
       video.removeAttribute("src");
       video.load();
     };
-  }, [hlsStream, streamLink]);
+  }, [hlsStream, streamLink, streamStarted]);
 
   return (
     <MemberPageFrame
@@ -235,7 +299,9 @@ export function RegisteredHallPage() {
       {loading ? (
         <VideoPlayerSkeleton />
       ) : error ? (
-        <div className="empty-note" role="alert">{error}</div>
+        <div className="empty-note" role="alert">
+          {error}
+        </div>
       ) : !details || !allowed ? (
         <div className="empty-note" role="alert">
           A confirmed registration is required to watch conference videos.
@@ -243,20 +309,50 @@ export function RegisteredHallPage() {
       ) : !hall || hall.status !== "Active" ? (
         <div className="empty-note">This hall is no longer available.</div>
       ) : !streamLink ? (
-        <div className="empty-note">No stream is currently available for this hall.</div>
+        <div className="empty-note">
+          No stream is currently available for this hall.
+        </div>
       ) : !validStream ? (
-        <div className="empty-note" role="alert">This hall has an invalid stream link.</div>
+        <div className="empty-note" role="alert">
+          This hall has an invalid stream link.
+        </div>
       ) : (
         <section className="member-section">
-          <SectionHeading title={`${hall.hallName} video`} />
+          {/* <SectionHeading title={`${hall.hallName} video`} /> */}
           <article className="video-detail-card registered-hall-video">
             <div className="video-detail-player">
-              {directVideo || hlsStream ? (
+              {!streamStarted ? (
+                <button
+                  className="registered-video-thumbnail"
+                  type="button"
+                  onClick={() => setStartedStream(streamLink)}
+                  aria-label={`Play ${hall.hallName}`}
+                >
+                  <Image
+                    src={poster}
+                    alt=""
+                    fill
+                    sizes="(max-width: 760px) 100vw, 1000px"
+                    unoptimized
+                  />
+                  <span
+                    className="registered-video-thumbnail-shade"
+                    aria-hidden="true"
+                  />
+                  <span className="registered-video-thumbnail-play">
+                    <Play size={27} fill="currentColor" />
+                  </span>
+                  <span className="registered-video-thumbnail-label">
+                    Play conference video
+                  </span>
+                </button>
+              ) : directVideo || hlsStream ? (
                 <video
                   ref={videoRef}
                   src={directVideo ? streamLink : undefined}
                   controls
                   playsInline
+                  autoPlay
                   preload="metadata"
                   controlsList="nodownload noremoteplayback"
                   disablePictureInPicture
@@ -265,7 +361,7 @@ export function RegisteredHallPage() {
                 />
               ) : (
                 <iframe
-                  src={videoEmbedUrl(streamLink)}
+                  src={videoEmbedUrl(streamLink, true)}
                   title={`${hall.hallName} · ${name}`}
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   referrerPolicy="strict-origin-when-cross-origin"
@@ -276,16 +372,41 @@ export function RegisteredHallPage() {
             </div>
             <div className="video-detail-copy">
               <span className="eyebrow">AVAILABLE CONFERENCE STREAM</span>
-              <h2>{hall.hallName}</h2>
               <p>{name}</p>
+              <div className="registered-hall-actions">
+                {details.conference.brochureUpload ? (
+                  <a
+                    className="button button-outline"
+                    href={details.conference.brochureUpload}
+                    target="_blank"
+                    rel="noreferrer"
+                    download
+                  >
+                    <ArrowDownToLine size={17} /> Download agenda
+                  </a>
+                ) : (
+                  <button
+                    className="button button-outline"
+                    type="button"
+                    disabled
+                  >
+                    <ArrowDownToLine size={17} /> Agenda unavailable
+                  </button>
+                )}
+                <button
+                  className="button button-primary registered-question-button"
+                  type="button"
+                  disabled
+                >
+                  <MessageCircle size={17} /> Ask a question
+                </button>
+              </div>
               {streamFailed && (
                 <p className="conference-action-error" role="alert">
-                  This stream could not be loaded. Ask the conference organizer to check the stream URL and its playback permissions.
+                  This stream could not be loaded. Ask the conference organizer
+                  to check the stream URL and its playback permissions.
                 </p>
               )}
-              <p className="conference-learning-note">
-                Only confirmed registrations can view this stream.
-              </p>
             </div>
           </article>
         </section>

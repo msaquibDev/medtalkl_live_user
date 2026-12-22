@@ -1,10 +1,14 @@
-export function videoEmbedUrl(link: string) {
+export function videoEmbedUrl(link: string, autoplay = false) {
   try {
     const url = new URL(link);
     const hostname = url.hostname.toLowerCase().replace(/^www\./, "");
     if (hostname === "youtu.be") {
       const id = url.pathname.split("/").filter(Boolean)[0];
-      if (id) return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`;
+      if (id) {
+        const embed = new URL(`https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`);
+        if (autoplay) embed.searchParams.set("autoplay", "1");
+        return embed.toString();
+      }
     }
     if (
       hostname === "youtube.com" ||
@@ -14,7 +18,11 @@ export function videoEmbedUrl(link: string) {
       const id =
         url.searchParams.get("v") ||
         url.pathname.match(/^\/(?:live|shorts|embed|v)\/([^/]+)/i)?.[1];
-      if (id) return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`;
+      if (id) {
+        const embed = new URL(`https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`);
+        if (autoplay) embed.searchParams.set("autoplay", "1");
+        return embed.toString();
+      }
     }
     if (hostname === "vimeo.com" || hostname.endsWith(".vimeo.com")) {
       const id = url.pathname.split("/").filter(Boolean).pop();
@@ -22,6 +30,7 @@ export function videoEmbedUrl(link: string) {
         const embed = new URL(`https://player.vimeo.com/video/${id}`);
         const privacyHash = url.searchParams.get("h");
         if (privacyHash) embed.searchParams.set("h", privacyHash);
+        if (autoplay) embed.searchParams.set("autoplay", "1");
         return embed.toString();
       }
     }

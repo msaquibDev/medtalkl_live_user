@@ -5798,6 +5798,13 @@ body {
 .conference-search .button {
   flex: 0 0 auto;
 }
+.conference-filter-tabs {
+  overflow-x: auto;
+  margin-top: 15px;
+}
+.conference-filter-tabs a {
+  white-space: nowrap;
+}
 .public-conference-purchase {
   margin-top: 18px;
 }
@@ -5923,6 +5930,90 @@ html {
   min-height: 280px;
   object-fit: contain;
   background: #000;
+}
+.registered-video-thumbnail {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: 280px;
+  place-items: center;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  color: #fff;
+  background: #142d32;
+  cursor: pointer;
+}
+.registered-video-thumbnail > img {
+  object-fit: cover;
+  transition: transform 220ms ease;
+}
+.registered-video-thumbnail:hover > img {
+  transform: scale(1.025);
+}
+.registered-video-thumbnail-shade,
+.hall-card-thumbnail-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #102b3210 25%, #102b32a8 100%);
+}
+.registered-video-thumbnail-play {
+  position: relative;
+  display: grid;
+  width: 66px;
+  height: 66px;
+  place-items: center;
+  padding-left: 3px;
+  border: 1px solid #ffffffa8;
+  border-radius: 50%;
+  color: #fff;
+  background: #078271e8;
+  box-shadow: 0 10px 30px #001a1770;
+  transition: transform 180ms ease, background 180ms ease;
+}
+.registered-video-thumbnail:hover .registered-video-thumbnail-play {
+  transform: scale(1.07);
+  background: #069681;
+}
+.registered-video-thumbnail-label {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  left: 18px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  text-shadow: 0 1px 4px #000;
+}
+.registered-hall-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 12px 0 4px;
+  text-align: left;
+}
+.registered-hall-actions .button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 0;
+}
+.registered-question-button:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+.registered-question-note {
+  flex-basis: 100%;
+  color: #748884;
+  font-size: 12px;
+  line-height: 1.5;
 }
 .video-paywall {
   display: flex;
@@ -7415,11 +7506,21 @@ html {
   position: relative;
   display: grid;
   min-height: 170px;
+  overflow: hidden;
   place-items: center;
   background: linear-gradient(135deg, #d7ede7, #e9e4d6);
 }
+.hall-card-thumbnail > img {
+  object-fit: cover;
+  transition: transform 220ms ease;
+}
+.hall-card:hover .hall-card-thumbnail > img {
+  transform: scale(1.035);
+}
 
 .hall-card-play {
+  position: relative;
+  z-index: 1;
   display: grid;
   width: 52px;
   height: 52px;
@@ -7431,6 +7532,7 @@ html {
 
 .hall-card-stream {
   position: absolute;
+  z-index: 1;
   right: 12px;
   bottom: 12px;
   display: inline-flex;
@@ -7503,6 +7605,16 @@ html {
 }
 
 @media (max-width: 560px) {
+  .registered-video-thumbnail {
+    min-height: 220px;
+  }
+  .registered-hall-actions {
+    padding: 12px 0 4px;
+  }
+  .registered-hall-actions .button {
+    flex: 0 1 auto;
+    justify-content: flex-start;
+  }
   .hall-grid {
     grid-template-columns: 1fr;
   }
