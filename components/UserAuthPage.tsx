@@ -188,7 +188,7 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
             <h2>
               {mode === "login"
                 ? "Sign in to your account"
-                : "Join the community"}
+                : "Create your account"}
             </h2>
           </div>
           {!sent && mode === "register" && (
@@ -263,7 +263,7 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
                   : otpRequestState === "timed-out"
                     ? "The request is taking longer than expected. Enter the code if it arrived, or resend it."
                     : otpRequestState === "failed"
-                      ? "The code request could not be confirmed. You can try resending the code."
+                      ? "Could not send the one-time code. Please try again."
                       : `A one-time code has been sent to ${target}.`}
               </p>
               <label>
@@ -329,7 +329,9 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
             ) : mode === "login" ? (
               <>
                 New to Medtalk Live?{" "}
-                <Link href={`/register${preservedNext}`}>Create an account</Link>
+                <Link href={`/register${preservedNext}`}>
+                  Create an account
+                </Link>
               </>
             ) : (
               <>
