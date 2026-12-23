@@ -17,6 +17,7 @@ import {
   userApi,
   type AuthResult,
 } from "@/lib/user-auth";
+import { notifyError, notifySuccess, notifyWarning } from "@/lib/notifications";
 
 const OTP_SEND_TIMEOUT_MS = 15_000;
 
@@ -79,17 +80,16 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
       if (response.success !== true)
         throw new Error(response.message || "Could not send OTP.");
       setOtpRequestState("sent");
+      notifySuccess("One-time code sent.");
     } catch (cause) {
       if (controller.signal.aborted) {
         setOtpRequestState("timed-out");
-        setError(
-          "The OTP request is taking longer than expected. If you received a code, enter it below; otherwise use Resend OTP.",
+        notifyWarning(
+          "The one-time code request took too long. If a code arrived, enter it; otherwise resend it.",
         );
       } else {
         setOtpRequestState("failed");
-        setError(
-          cause instanceof Error ? cause.message : "Could not send OTP.",
-        );
+        notifyError(cause);
       }
     } finally {
       window.clearTimeout(timeoutId);
@@ -99,12 +99,17 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    setBusy(true);
     const data = new FormData(event.currentTarget);
     const email = String(data.get("email") || "")
       .trim()
       .toLowerCase();
     const mobile = String(data.get("mobile") || "").replace(/\D/g, "");
+    const otp = String(data.get("otp") || "").trim();
+    if (sent && !/^\d{6}$/.test(otp)) {
+      setError("Enter the six-digit OTP.");
+      return;
+    }
+    setBusy(true);
     try {
       if (!sent) {
         if (mode === "register") {
@@ -129,8 +134,6 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
         setOtpRequestState("sending");
         void sendEmailOtp(email);
       } else {
-        const otp = String(data.get("otp") || "").trim();
-        if (!/^\d{6}$/.test(otp)) throw new Error("Enter the six-digit OTP.");
         const response = await userApi<AuthResult>(
           "/auth/user/login/email/verify-otp",
           { method: "POST", body: JSON.stringify({ email: target, otp }) },
@@ -154,15 +157,14 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
           JSON.stringify(memberFromUser(user)),
         );
         window.dispatchEvent(new Event("medtalk:member-updated"));
+        notifySuccess(
+          mode === "register" ? "Your account is ready." : "You are signed in.",
+        );
         const next = new URLSearchParams(window.location.search).get("next");
         router.push(next?.startsWith("/") ? next : "/member/dashboard");
       }
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Something went wrong. Please try again.",
-      );
+      notifyError(cause);
     } finally {
       setBusy(false);
     }
@@ -261,10 +263,10 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
                 {otpRequestState === "sending"
                   ? `Requesting a one-time code for ${target}…`
                   : otpRequestState === "timed-out"
-                    ? "The request is taking longer than expected. Enter the code if it arrived, or resend it."
+                    ? "If a code arrived, enter it below; otherwise resend it."
                     : otpRequestState === "failed"
-                      ? "Could not send the one-time code. Please try again."
-                      : `A one-time code has been sent to ${target}.`}
+                      ? "You can request another code below."
+                      : "Enter the one-time code sent to your email."}
               </p>
               <label>
                 One-time password (OTP)*

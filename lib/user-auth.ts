@@ -1,3 +1,5 @@
+import { ApiError, createApiError } from "@/lib/api-errors";
+
 function withApiPrefix(value?: string) {
   const baseUrl = value?.replace(/\/+$/, "");
   if (!baseUrl) return null;
@@ -41,10 +43,11 @@ export function saveAccessToken(token: string | null) {
   else localStorage.removeItem(ACCESS_TOKEN_KEY);
 }
 
-export async function userApi<T = AuthResult>(
+async function requestUserApi<T>(
   path: string,
   options: RequestInit = {},
   authenticated = false,
+  allowRefresh = true,
 ): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body && !(options.body instanceof FormData)) {
@@ -54,19 +57,72 @@ export async function userApi<T = AuthResult>(
     const token = getAccessToken();
     if (token) headers.set("Authorization", `Bearer ${token}`);
   }
-  const response = await fetch(`${USER_API_BASE}${path}`, {
-    ...options,
-    headers,
-    credentials: "include",
-    cache: "no-store",
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${USER_API_BASE}${path}`, {
+      ...options,
+      headers,
+      credentials: "include",
+      cache: "no-store",
+    });
+  } catch (cause) {
+    if (cause instanceof Error && cause.name === "AbortError") throw cause;
+    throw new ApiError(
+      "Could not connect to the service. Check your connection and try again.",
+      0,
+      "network",
+    );
+  }
   const payload = (await response.json().catch(() => null)) as
     | (T & { message?: string })
     | null;
+
+  if (
+    response.status === 401 &&
+    authenticated &&
+    allowRefresh &&
+    path !== "/auth/refresh-token"
+  ) {
+    try {
+      await refreshAccessToken();
+    } catch {
+      saveAccessToken(null);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("medtalk:session-expired"));
+      }
+      throw createApiError(401, undefined, true);
+    }
+
+    try {
+      return await requestUserApi<T>(path, options, authenticated, false);
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        saveAccessToken(null);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("medtalk:session-expired"));
+        }
+        throw createApiError(401, undefined, true);
+      }
+      throw cause;
+    }
+  }
+
   if (!response.ok) {
-    throw new Error(payload?.message || `Request failed (${response.status}).`);
+    throw createApiError(
+      response.status,
+      payload?.message,
+      authenticated || path === "/auth/refresh-token",
+    );
   }
   return payload as T;
+}
+
+export function userApi<T = AuthResult>(
+  path: string,
+  options: RequestInit = {},
+  authenticated = false,
+) {
+  return requestUserApi<T>(path, options, authenticated);
 }
 
 export function tokenFrom(result: AuthResult): string | null {
@@ -83,13 +139,11 @@ function refreshAccessToken() {
         method: "POST",
       });
       if (refreshed.success === false) {
-        throw new Error(refreshed.message || "Could not restore your session.");
+        throw createApiError(401, undefined, true);
       }
       const token = tokenFrom(refreshed);
       if (!token) {
-        throw new Error(
-          "Session refresh response did not include an access token.",
-        );
+        throw createApiError(401, undefined, true);
       }
       saveAccessToken(token);
     })().finally(() => {
@@ -141,24 +195,12 @@ export async function currentUser(): Promise<ApiUser> {
       saveAccessToken(null);
       throw cause;
     }
-    try {
-      result = await userApi("/auth/me", {}, true);
-    } catch (cause) {
-      saveAccessToken(null);
-      throw cause;
-    }
-  } else {
-    try {
-      result = await userApi("/auth/me", {}, true);
-    } catch {
-      try {
-        await refreshAccessToken();
-        result = await userApi("/auth/me", {}, true);
-      } catch (cause) {
-        saveAccessToken(null);
-        throw cause;
-      }
-    }
+  }
+  try {
+    result = await userApi("/auth/me", {}, true);
+  } catch (cause) {
+    saveAccessToken(null);
+    throw cause;
   }
   const user = userFrom(result);
   if (!user) throw new Error("Current user response did not include a user profile.");

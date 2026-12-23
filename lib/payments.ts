@@ -1,3 +1,5 @@
+import { createApiError } from "@/lib/api-errors";
+
 export type PaidItemType = "faculty-video" | "conference";
 
 export type PaymentRequest = {
@@ -81,9 +83,14 @@ export const razorpayPaymentProvider: PaymentProvider = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ itemType: request.itemType, itemId: request.itemId }),
     });
-    if (!orderResponse.ok) throw new Error("Could not create a Razorpay order.");
-    const order = await orderResponse.json() as RazorpayOrder;
-    if (!order.orderId || !order.keyId || !order.amount || !order.currency) {
+    const orderPayload = (await orderResponse.json().catch(() => null)) as
+      | (RazorpayOrder & { message?: string })
+      | null;
+    if (!orderResponse.ok) {
+      throw createApiError(orderResponse.status, orderPayload?.message);
+    }
+    const order = orderPayload;
+    if (!order?.orderId || !order.keyId || !order.amount || !order.currency) {
       throw new Error("The Razorpay order response is incomplete.");
     }
 
@@ -118,9 +125,16 @@ export const razorpayPaymentProvider: PaymentProvider = {
                 ...response,
               }),
             });
-            const result = await verification.json() as { verified?: boolean };
-            if (!verification.ok || !result.verified) {
-              throw new Error("Razorpay could not verify this payment.");
+            const result = (await verification.json().catch(() => null)) as
+              | { verified?: boolean; message?: string }
+              | null;
+            if (!verification.ok) {
+              throw createApiError(verification.status, result?.message);
+            }
+            if (!result?.verified) {
+              throw new Error(
+                result?.message || "Razorpay could not verify this payment.",
+              );
             }
             settled = true;
             resolve({ paymentId: response.razorpay_payment_id });

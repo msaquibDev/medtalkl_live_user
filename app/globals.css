@@ -1374,24 +1374,18 @@ tbody td strong {
   padding-top: 17px;
   border-top: 1px solid #edf1ee;
 }
-.toast {
-  position: fixed;
-  z-index: 30;
-  bottom: 22px;
-  left: calc(50% + 125px);
-  transform: translateX(-50%);
-  background: #243b31;
-  color: white;
-  border-radius: 7px;
-  padding: 12px 16px;
-  box-shadow: 0 6px 22px #16271f30;
-  font-size: 11px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
+.medtalk-toast {
+  font-family: inherit !important;
+  border-radius: 12px !important;
+  box-shadow: 0 12px 36px rgb(19 49 43 / 15%) !important;
 }
-.toast span {
-  color: #9bd2b0;
+.medtalk-toast-title {
+  font-size: 14px !important;
+  font-weight: 650 !important;
+}
+.medtalk-toast-description {
+  font-size: 13px !important;
+  line-height: 1.45 !important;
 }
 .login-page {
   min-height: 100vh;
@@ -1740,9 +1734,6 @@ tbody td strong {
   }
   .pagination button {
     min-width: 21px;
-  }
-  .toast {
-    left: 50%;
   }
   .drawer {
     padding: 20px;

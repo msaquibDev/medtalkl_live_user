@@ -39,6 +39,7 @@ import {
   isHttpStreamUrl,
   videoEmbedUrl,
 } from "@/lib/video-urls";
+import { notifyError, notifySuccess } from "@/lib/notifications";
 
 type LoadState<T> = {
   key: string;
@@ -258,7 +259,6 @@ export function RegisteredHallPage() {
   const [questionDraft, setQuestionDraft] = useState("");
   const [questionDraftError, setQuestionDraftError] = useState("");
   const [questionSubmitting, setQuestionSubmitting] = useState(false);
-  const [questionSuccess, setQuestionSuccess] = useState("");
   const [questionSearchInput, setQuestionSearchInput] = useState("");
   const [questionSearch, setQuestionSearch] = useState("");
   const [questionPage, setQuestionPage] = useState(1);
@@ -400,7 +400,7 @@ export function RegisteredHallPage() {
     event.preventDefault();
     if (questionSubmitLock.current) return;
     if (!details || !allowed || details.conference.dynamicStatus !== "Live") {
-      setQuestionDraftError(
+      notifyError(
         "Questions can only be submitted during a live conference with confirmed registration.",
       );
       return;
@@ -422,7 +422,6 @@ export function RegisteredHallPage() {
     questionSubmitLock.current = true;
     setQuestionSubmitting(true);
     setQuestionDraftError("");
-    setQuestionSuccess("");
     try {
       const response = await submitConferenceHallQuestion(
         conferenceSlug,
@@ -434,14 +433,10 @@ export function RegisteredHallPage() {
       setQuestionSearch("");
       setQuestionSearchInput("");
       setQuestionPage(1);
-      setQuestionSuccess(response.message || "Your question was submitted.");
+      notifySuccess(response.message || "Your question was submitted.");
       setQuestionRefresh((value) => value + 1);
     } catch (cause) {
-      setQuestionDraftError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not submit your question. Please try again.",
-      );
+      notifyError(cause);
     } finally {
       questionSubmitLock.current = false;
       setQuestionSubmitting(false);
@@ -452,14 +447,12 @@ export function RegisteredHallPage() {
     event.preventDefault();
     setQuestionPage(1);
     setQuestionSearch(questionSearchInput.trim());
-    setQuestionSuccess("");
     setQuestionRefresh((value) => value + 1);
   }
 
   function openQuestionDialog() {
     setQuestionDraft("");
     setQuestionDraftError("");
-    setQuestionSuccess("");
     setQuestionDialogOpen(true);
   }
 
@@ -612,11 +605,6 @@ export function RegisteredHallPage() {
                   </button>
                 )}
             </div>
-            {questionSuccess && (
-              <p className="conference-action-success" role="status">
-                {questionSuccess}
-              </p>
-            )}
             <form
               className="registered-question-search"
               onSubmit={handleQuestionSearch}

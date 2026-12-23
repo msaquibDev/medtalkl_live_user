@@ -51,6 +51,7 @@ import {
   ConferenceGridSkeleton,
 } from "@/components/MemberLoadingSkeletons";
 import { Skeleton } from "@/components/ui/skeleton";
+import { notifyError, notifyInfo, notifySuccess } from "@/lib/notifications";
 
 const PAGE_SIZE = 12;
 const CATEGORIES: ConferenceCategory[] = ["Live", "Upcoming", "Past"];
@@ -566,7 +567,7 @@ export function PublicConferenceDetail() {
         if (result.type === "success") {
           setRegistration(result.registration);
           setPaymentStatus("success");
-          setActionMessage("Payment verified. Your registration is confirmed.");
+          notifySuccess("Payment verified. Your registration is confirmed.");
           clearStoredCashfreeOrder(orderId);
           window.dispatchEvent(new Event("medtalk:learning-updated"));
         } else if (result.type === "pending") {
@@ -576,7 +577,8 @@ export function PublicConferenceDetail() {
           );
         } else if (result.type === "failed") {
           setPaymentStatus("failed");
-          setActionError(result.message);
+          notifyError(result.message);
+          setActionError("");
           clearStoredCashfreeOrder(orderId);
         } else if (result.type === "cancelled") {
           setPaymentStatus("cancelled");
@@ -584,7 +586,8 @@ export function PublicConferenceDetail() {
           clearStoredCashfreeOrder(orderId);
         } else if (result.type === "error") {
           setPaymentStatus("error");
-          setActionError(result.message);
+          notifyError(result.message);
+          setActionError("");
         } else {
           setPaymentStatus("pending");
           setActionMessage(
@@ -596,11 +599,11 @@ export function PublicConferenceDetail() {
       .catch((cause) => {
         if (!active) return;
         setPaymentStatus("error");
-        setActionError(
-          cause instanceof Error
-            ? `Could not retrieve payment status: ${cause.message}. This does not mean payment failed or succeeded.`
-            : "Could not retrieve payment status. This does not mean payment failed or succeeded.",
-        );
+        notifyError(cause, {
+          description:
+            "The payment status is still unconfirmed. This does not mean payment failed or succeeded.",
+        });
+        setActionError("");
       })
       .finally(() => {
         if (active) setProcessing(false);
@@ -654,7 +657,7 @@ export function PublicConferenceDetail() {
         );
       }
       setRegistration(response.data);
-      setActionMessage("Registration confirmed.");
+      notifySuccess("Registration confirmed.");
       window.dispatchEvent(new Event("medtalk:learning-updated"));
     } catch (cause) {
       const message =
@@ -667,17 +670,18 @@ export function PublicConferenceDetail() {
         );
         if (existing) {
           setRegistration(existing);
-          setActionMessage(
-            existing.registrationStatus === "Confirmed"
-              ? "You are already registered."
-              : "Your existing registration is not confirmed.",
-          );
+          if (existing.registrationStatus === "Confirmed") {
+            notifyInfo("You are already registered.");
+          } else {
+            notifyError("Your existing registration is not confirmed.");
+          }
         } else {
-          setActionError(message);
+          notifyError(message);
         }
       } else {
-        setActionError(message);
+        notifyError(cause);
       }
+      setActionError("");
     } finally {
       actionLock.current = false;
       setProcessing(false);
@@ -699,10 +703,7 @@ export function PublicConferenceDetail() {
       setActionError("");
       setActionMessage("");
       try {
-        const validation = await validateConferenceCoupon(record._id, coupon);
-        setActionMessage(
-          validation.message || "Coupon is valid. Completing registration.",
-        );
+        await validateConferenceCoupon(record._id, coupon);
         const response = await registerFreeOrRestricted(record._id, coupon);
         if (
           response?.success !== true ||
@@ -716,7 +717,7 @@ export function PublicConferenceDetail() {
           );
         }
         setRegistration(response.data);
-        setActionMessage("Coupon accepted. Registration confirmed.");
+        notifySuccess("Coupon accepted. Registration confirmed.");
         window.dispatchEvent(new Event("medtalk:learning-updated"));
       } catch (cause) {
         const message =
@@ -733,17 +734,17 @@ export function PublicConferenceDetail() {
               existing.registrationStatus === "Confirmed" &&
               existing.paymentStatus === "NotRequired"
             ) {
-              setActionMessage("You are already registered.");
-              setActionError("");
+              notifyInfo("You are already registered.");
             } else {
-              setActionError(message);
+              notifyError(message);
             }
           } else {
-            setActionError(message);
+            notifyError(message);
           }
         } else {
-          setActionError(message);
+          notifyError(cause);
         }
+        setActionError("");
       } finally {
         actionLock.current = false;
         setProcessing(false);
@@ -773,7 +774,7 @@ export function PublicConferenceDetail() {
         registration?.registrationStatus === "Confirmed" &&
         registration.paymentStatus === "Success"
       ) {
-        setActionMessage("You are already registered and paid.");
+        notifyInfo("You are already registered and paid.");
         return;
       }
       const storedOrderId = sessionStorage.getItem(CASHFREE_ORDER_KEY);
@@ -783,9 +784,10 @@ export function PublicConferenceDetail() {
         );
         if (storedConferenceSlug === slug) {
           setPaymentStatus("pending");
-          setActionError(
+          notifyInfo(
             "Checking the existing payment before starting another checkout.",
           );
+          setActionError("");
           setPaymentCheck((attempt) => attempt + 1);
           return;
         }
@@ -805,12 +807,13 @@ export function PublicConferenceDetail() {
         if (verified.type === "success") {
           setRegistration(verified.registration);
           setPaymentStatus("success");
-          setActionMessage("Payment verified. Your registration is confirmed.");
+          notifySuccess("Payment verified. Your registration is confirmed.");
           clearStoredCashfreeOrder(order.orderId);
           window.dispatchEvent(new Event("medtalk:learning-updated"));
         } else if (verified.type === "failed") {
           setPaymentStatus("failed");
-          setActionError(verified.message);
+          notifyError(verified.message);
+          setActionError("");
           clearStoredCashfreeOrder(order.orderId);
         } else if (verified.type === "cancelled") {
           setPaymentStatus("cancelled");
@@ -823,7 +826,8 @@ export function PublicConferenceDetail() {
           );
         } else {
           setPaymentStatus("error");
-          setActionError(verified.message);
+          notifyError(verified.message);
+          setActionError("");
         }
       }
     } catch (cause) {
@@ -839,22 +843,27 @@ export function PublicConferenceDetail() {
           existing.paymentStatus === "Success"
         ) {
           setRegistration(existing);
-          setActionMessage("You are already registered and paid.");
+          notifyInfo("You are already registered and paid.");
           setActionError("");
         } else if (existing?.cashfreeOrderId) {
           sessionStorage.setItem(CASHFREE_ORDER_KEY, existing.cashfreeOrderId);
           sessionStorage.setItem(CASHFREE_REGISTRATION_KEY, existing._id);
           sessionStorage.setItem(CASHFREE_CONFERENCE_KEY, record._id);
           sessionStorage.setItem(CASHFREE_CONFERENCE_SLUG_KEY, slug);
-          setActionMessage(
+          notifyInfo(
             "An active or existing payment was found. Verify it before starting another payment.",
+          );
+          setActionMessage(
+            "An active or existing payment was found. Check its status before starting another payment.",
           );
           setPaymentCheck((attempt) => attempt + 1);
         } else {
-          setActionError(message);
+          notifyError(cause);
+          setActionError("");
         }
       } else {
-        setActionError(message);
+        notifyError(cause);
+        setActionError("");
       }
     } finally {
       actionLock.current = false;
@@ -893,7 +902,7 @@ export function PublicConferenceDetail() {
       (registration.paymentStatus === "Success" ||
         registration.paymentStatus === "NotRequired")
     ) {
-      queueMicrotask(() => setActionMessage("You are already registered."));
+      queueMicrotask(() => notifyInfo("You are already registered."));
       return;
     }
     queueMicrotask(() => {

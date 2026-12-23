@@ -60,6 +60,7 @@ import {
 } from "@/components/MemberLoadingSkeletons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { videoEmbedUrl } from "@/lib/video-urls";
+import { notifyError, notifySuccess } from "@/lib/notifications";
 
 const MEMBERS_KEY = "meditalk-members";
 
@@ -1839,8 +1840,6 @@ function registeredConferenceHref(registration: ConferenceRegistration) {
 export function ProfilePage() {
   const { member, setMember, ready } = useMemberGuard();
   const router = useRouter();
-  const [profileError, setProfileError] = useState("");
-  const [profileSuccess, setProfileSuccess] = useState("");
   const [busy, setBusy] = useState(false);
   const [imageAction, setImageAction] = useState<"upload" | null>(null);
   const [imagePreview, setImagePreview] = useState("");
@@ -1899,8 +1898,6 @@ export function ProfilePage() {
     if (!profileMember) return;
     event.preventDefault();
     setBusy(true);
-    setProfileError("");
-    setProfileSuccess("");
     const formData = new FormData(event.currentTarget);
     const body = {
       fullName: String(formData.get("fullName") || "").trim(),
@@ -1937,13 +1934,9 @@ export function ProfilePage() {
         profileImage: profileMember.profileImage,
       });
       saveMember(memberFromUser(await currentUser()));
-      setProfileSuccess(result.message || "Profile updated successfully.");
+      notifySuccess(result.message || "Profile updated successfully.");
     } catch (cause) {
-      setProfileError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not update your profile.",
-      );
+      notifyError(cause);
     } finally {
       setBusy(false);
     }
@@ -1953,8 +1946,6 @@ export function ProfilePage() {
     if (!profileMember || busy) return;
     setBusy(true);
     setImageAction("upload");
-    setProfileError("");
-    setProfileSuccess("");
     const formData = new FormData();
     formData.set("profileImage", image);
     try {
@@ -1982,15 +1973,11 @@ export function ProfilePage() {
       saveMember({ ...profileMember, profileImage: data.profileImage });
       setImagePreview("");
       if (imageInputRef.current) imageInputRef.current.value = "";
-      setProfileSuccess(
+      notifySuccess(
         result.message || "Profile image updated successfully.",
       );
     } catch (cause) {
-      setProfileError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not upload your profile image.",
-      );
+      notifyError(cause);
       setImagePreview("");
     } finally {
       setImageAction(null);
@@ -2000,23 +1987,25 @@ export function ProfilePage() {
 
   async function logout(allDevices = false) {
     setBusy(true);
-    setProfileError("");
+    let completed = false;
     try {
-      await userApi(
+      const result = await userApi<AuthResult>(
         allDevices ? "/auth/logout-all" : "/auth/logout",
         { method: "POST" },
         true,
       );
+      if (result.success === false)
+        throw new Error(result.message || "Could not log out.");
+      completed = true;
     } catch (cause) {
-      setProfileError(
-        cause instanceof Error ? cause.message : "Could not log out.",
-      );
+      notifyError(cause);
     } finally {
       saveAccessToken(null);
       setMember(null);
       router.replace("/login");
       setBusy(false);
     }
+    if (completed) notifySuccess("You are signed out.");
   }
   return (
     <MemberPageFrame
@@ -2142,12 +2131,6 @@ export function ProfilePage() {
         {specialitiesError && (
           <p className="form-error" role="status">
             {specialitiesError} Your current speciality remains selected.
-          </p>
-        )}
-        {profileError && <p className="form-error">{profileError}</p>}
-        {profileSuccess && (
-          <p className="success-note" role="status">
-            {profileSuccess}
           </p>
         )}
         <button type="submit" className="button button-primary" disabled={busy}>

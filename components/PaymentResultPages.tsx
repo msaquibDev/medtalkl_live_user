@@ -20,6 +20,7 @@ import {
   type ConferenceRegistration,
 } from "@/lib/conference-registration";
 import { currentUser, getAccessToken } from "@/lib/user-auth";
+import { notifyError } from "@/lib/notifications";
 
 type ResultPage = "return" | "success" | "pending" | "failed";
 type ResultState =
@@ -193,7 +194,9 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
   async function retryPayment() {
     const conferenceId = relatedId(registration, queryConferenceId || resolvedConferenceId);
     if (!conferenceId) {
-      setMessage("The conference details for this payment are unavailable. Open the conference page to retry.");
+      notifyError(
+        "The conference details for this payment are unavailable. Open the conference page to retry.",
+      );
       return;
     }
     if (retrying || retryLock.current) return;
@@ -214,7 +217,8 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
       const checkout = await startCashfreeCheckout(order);
       if (!checkout?.redirect) setChecking((value) => value + 1);
     } catch (cause) {
-      setMessage(cause instanceof Error ? cause.message : "Could not start payment retry.");
+      notifyError(cause);
+      setMessage("");
       if (orderCreated) setState("error");
     } finally {
       retryLock.current = false;
