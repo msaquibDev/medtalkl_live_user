@@ -499,99 +499,103 @@ export function RegisteredHallPage() {
             </div>
           ) : (
             <article className="video-detail-card registered-hall-video">
-            <div className="video-detail-player">
-              {!streamStarted ? (
-                <button
-                  className="registered-video-thumbnail"
-                  type="button"
-                  onClick={() => setStartedStream(streamLink)}
-                  aria-label={`Play ${hall.hallName}`}
-                >
-                  <Image
-                    src={poster}
-                    alt=""
-                    fill
-                    sizes="(max-width: 760px) 100vw, 1000px"
-                    unoptimized
-                  />
-                  <span
-                    className="registered-video-thumbnail-shade"
-                    aria-hidden="true"
-                  />
-                  <span className="registered-video-thumbnail-play">
-                    <Play size={27} fill="currentColor" />
-                  </span>
-                  <span className="registered-video-thumbnail-label">
-                    Play conference video
-                  </span>
-                </button>
-              ) : directVideo || hlsStream ? (
-                <video
-                  ref={videoRef}
-                  src={directVideo ? streamLink : undefined}
-                  controls
-                  playsInline
-                  autoPlay
-                  preload="metadata"
-                  controlsList="nodownload noremoteplayback"
-                  disablePictureInPicture
-                  onError={() => setFailedStream(streamLink)}
-                  aria-label={`${hall.hallName} conference video`}
-                />
-              ) : (
-                <iframe
-                  src={videoEmbedUrl(streamLink, true)}
-                  title={`${hall.hallName} · ${name}`}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  onError={() => setFailedStream(streamLink)}
-                  allowFullScreen
-                />
-              )}
-            </div>
-            <div className="video-detail-copy">
-              <span className="eyebrow">AVAILABLE CONFERENCE STREAM</span>
-              <p>{name}</p>
-              <div className="registered-hall-actions">
-                {details.conference.brochureUpload ? (
-                  <a
-                    className="button button-outline"
-                    href={details.conference.brochureUpload}
-                    target="_blank"
-                    rel="noreferrer"
-                    download
+              <div className="video-detail-player">
+                {!streamStarted ? (
+                  <button
+                    className="registered-video-thumbnail"
+                    type="button"
+                    onClick={() => setStartedStream(streamLink)}
+                    aria-label={`Play ${hall.hallName}`}
                   >
-                    <ArrowDownToLine size={17} /> Download agenda
-                  </a>
+                    <Image
+                      src={poster}
+                      alt=""
+                      fill
+                      sizes="(max-width: 760px) 100vw, 1000px"
+                      unoptimized
+                    />
+                    <span
+                      className="registered-video-thumbnail-shade"
+                      aria-hidden="true"
+                    />
+                    <span className="registered-video-thumbnail-play">
+                      <Play size={27} fill="currentColor" />
+                    </span>
+                    <span className="registered-video-thumbnail-label">
+                      Play conference video
+                    </span>
+                  </button>
+                ) : directVideo || hlsStream ? (
+                  <video
+                    ref={videoRef}
+                    src={directVideo ? streamLink : undefined}
+                    controls
+                    playsInline
+                    autoPlay
+                    preload="metadata"
+                    controlsList="nodownload noremoteplayback"
+                    disablePictureInPicture
+                    onError={() => setFailedStream(streamLink)}
+                    aria-label={`${hall.hallName} conference video`}
+                  />
                 ) : (
-                  <button
-                    className="button button-outline"
-                    type="button"
-                    disabled
-                  >
-                    <ArrowDownToLine size={17} /> Agenda unavailable
-                  </button>
-                )}
-                {details.conference.dynamicStatus === "Live" && (
-                  <button
-                    className="button button-primary registered-question-button"
-                    type="button"
-                    onClick={openQuestionDialog}
-                  >
-                    <MessageCircle size={17} /> Ask a question
-                  </button>
+                  <iframe
+                    src={videoEmbedUrl(streamLink, true)}
+                    title={`${hall.hallName} · ${name}`}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    onError={() => setFailedStream(streamLink)}
+                    allowFullScreen
+                  />
                 )}
               </div>
-              {streamFailed && (
-                <p className="conference-action-error" role="alert">
-                  This stream could not be loaded. Ask the conference organizer
-                  to check the stream URL and its playback permissions.
-                </p>
-              )}
-            </div>
+              <div className="video-detail-copy">
+                <span className="eyebrow">AVAILABLE CONFERENCE STREAM</span>
+                <p>{name}</p>
+                <div className="registered-hall-actions">
+                  {details.conference.brochureUpload ? (
+                    <a
+                      className="button button-outline"
+                      href={details.conference.brochureUpload}
+                      target="_blank"
+                      rel="noreferrer"
+                      download
+                    >
+                      <ArrowDownToLine size={17} /> Download agenda
+                    </a>
+                  ) : (
+                    <button
+                      className="button button-outline"
+                      type="button"
+                      disabled
+                    >
+                      <ArrowDownToLine size={17} /> Agenda unavailable
+                    </button>
+                  )}
+                  {details.conference.dynamicStatus === "Live" && (
+                    <button
+                      className="button button-primary registered-question-button"
+                      type="button"
+                      onClick={openQuestionDialog}
+                    >
+                      <MessageCircle size={17} /> Ask a question
+                    </button>
+                  )}
+                </div>
+                {streamFailed && (
+                  <p className="conference-action-error" role="alert">
+                    This stream could not be loaded. Ask the conference
+                    organizer to check the stream URL and its playback
+                    permissions.
+                  </p>
+                )}
+              </div>
             </article>
           )}
-          <section className="registered-questions" aria-labelledby="registered-questions-title">
+          <section
+            className="registered-questions"
+            aria-labelledby="registered-questions-title"
+          >
             <div className="registered-questions-heading">
               <div>
                 <span className="eyebrow">QUESTIONS FOR THIS HALL</span>
@@ -613,13 +617,18 @@ export function RegisteredHallPage() {
                 {questionSuccess}
               </p>
             )}
-            <form className="registered-question-search" onSubmit={handleQuestionSearch}>
+            <form
+              className="registered-question-search"
+              onSubmit={handleQuestionSearch}
+            >
               <div className="registered-question-search-field">
                 <Search size={17} aria-hidden="true" />
                 <input
                   type="search"
                   value={questionSearchInput}
-                  onChange={(event) => setQuestionSearchInput(event.target.value)}
+                  onChange={(event) =>
+                    setQuestionSearchInput(event.target.value)
+                  }
                   placeholder="Search your questions"
                   aria-label="Search your submitted questions"
                 />
@@ -667,7 +676,12 @@ export function RegisteredHallPage() {
               <>
                 <ul className="registered-question-list">
                   {currentQuestions.map((question, index) => (
-                    <li key={question._id || `${question.createdAt || "question"}-${index}`}>
+                    <li
+                      key={
+                        question._id ||
+                        `${question.createdAt || "question"}-${index}`
+                      }
+                    >
                       <p>{question.question}</p>
                       {question.createdAt && (
                         <time dateTime={question.createdAt}>
@@ -679,7 +693,8 @@ export function RegisteredHallPage() {
                 </ul>
                 <div className="registered-question-pagination">
                   <span>
-                    Page {questionPagination?.page || questionPage} of {questionTotalPages}
+                    Page {questionPagination?.page || questionPage} of{" "}
+                    {questionTotalPages}
                     {typeof questionPagination?.total === "number" &&
                       ` · ${questionPagination.total} total`}
                   </span>
@@ -688,7 +703,9 @@ export function RegisteredHallPage() {
                       className="button button-outline"
                       type="button"
                       disabled={!questionHasPrevious || questionsLoading}
-                      onClick={() => setQuestionPage((page) => Math.max(1, page - 1))}
+                      onClick={() =>
+                        setQuestionPage((page) => Math.max(1, page - 1))
+                      }
                     >
                       Previous
                     </button>
@@ -711,66 +728,25 @@ export function RegisteredHallPage() {
               </p>
             )}
           </section>
-          {questionDialogOpen && details.conference.dynamicStatus === "Live" && (
-            <div className="conference-question-overlay">
-              <section
-                className="conference-question-dialog"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="conference-question-title"
-                aria-describedby="conference-question-help"
-              >
-                <div className="conference-question-dialog-heading">
-                  <div>
-                    <span className="eyebrow">{hall.hallName}</span>
-                    <h2 id="conference-question-title">Ask a question</h2>
-                  </div>
-                  <button
-                    type="button"
-                    className="conference-question-close"
-                    aria-label="Close question dialog"
-                    disabled={questionSubmitting}
-                    onClick={() => {
-                      setQuestionDialogOpen(false);
-                      setQuestionDraft("");
-                      setQuestionDraftError("");
-                    }}
-                  >
-                    <X size={19} />
-                  </button>
-                </div>
-                <p id="conference-question-help" className="conference-question-help">
-                  Your question will be sent to the conference team. Keep it between 3 and 2,000 characters.
-                </p>
-                <form onSubmit={handleQuestionSubmit}>
-                  <label htmlFor="conference-question-text">Your question</label>
-                  <textarea
-                    id="conference-question-text"
-                    value={questionDraft}
-                    onChange={(event) => {
-                      setQuestionDraft(event.target.value);
-                      setQuestionDraftError("");
-                    }}
-                    placeholder="Type your question here..."
-                    maxLength={2000}
-                    rows={6}
-                    autoFocus
-                    disabled={questionSubmitting}
-                  />
-                  <div className="conference-question-form-meta">
-                    {questionDraftError ? (
-                      <span className="conference-action-error" role="alert">
-                        {questionDraftError}
-                      </span>
-                    ) : (
-                      <span>Be clear and concise.</span>
-                    )}
-                    <span>{questionDraft.length}/2000</span>
-                  </div>
-                  <div className="conference-question-dialog-actions">
+          {questionDialogOpen &&
+            details.conference.dynamicStatus === "Live" && (
+              <div className="conference-question-overlay">
+                <section
+                  className="conference-question-dialog"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="conference-question-title"
+                  aria-describedby="conference-question-help"
+                >
+                  <div className="conference-question-dialog-heading">
+                    <div>
+                      <span className="eyebrow">{hall.hallName}</span>
+                      <h2 id="conference-question-title">Ask a question</h2>
+                    </div>
                     <button
-                      className="button button-outline"
                       type="button"
+                      className="conference-question-close"
+                      aria-label="Close question dialog"
                       disabled={questionSubmitting}
                       onClick={() => {
                         setQuestionDialogOpen(false);
@@ -778,20 +754,60 @@ export function RegisteredHallPage() {
                         setQuestionDraftError("");
                       }}
                     >
-                      Cancel
-                    </button>
-                    <button
-                      className="button button-primary"
-                      type="submit"
-                      disabled={questionSubmitting}
-                    >
-                      {questionSubmitting ? "Submitting..." : "Submit question"}
+                      <X size={19} />
                     </button>
                   </div>
-                </form>
-              </section>
-            </div>
-          )}
+                  <form onSubmit={handleQuestionSubmit}>
+                    <textarea
+                      id="conference-question-text"
+                      value={questionDraft}
+                      onChange={(event) => {
+                        setQuestionDraft(event.target.value);
+                        setQuestionDraftError("");
+                      }}
+                      placeholder="Type your question here..."
+                      maxLength={2000}
+                      rows={6}
+                      autoFocus
+                      disabled={questionSubmitting}
+                    />
+                    <div className="conference-question-form-meta">
+                      {questionDraftError ? (
+                        <span className="conference-action-error" role="alert">
+                          {questionDraftError}
+                        </span>
+                      ) : (
+                        <span>Be clear and concise.</span>
+                      )}
+                      <span>{questionDraft.length}/2000</span>
+                    </div>
+                    <div className="conference-question-dialog-actions">
+                      <button
+                        className="button button-outline"
+                        type="button"
+                        disabled={questionSubmitting}
+                        onClick={() => {
+                          setQuestionDialogOpen(false);
+                          setQuestionDraft("");
+                          setQuestionDraftError("");
+                        }}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        className="button button-primary"
+                        type="submit"
+                        disabled={questionSubmitting}
+                      >
+                        {questionSubmitting
+                          ? "Submitting..."
+                          : "Submit question"}
+                      </button>
+                    </div>
+                  </form>
+                </section>
+              </div>
+            )}
         </section>
       )}
     </MemberPageFrame>
