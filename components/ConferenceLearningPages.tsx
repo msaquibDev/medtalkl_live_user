@@ -282,7 +282,11 @@ export function RegisteredHallPage() {
     details?.conference.image ||
     "/conference-placeholder.svg";
   const canReadQuestions =
-    !!details && allowed && !!hall && hall.status === "Active";
+    !!details &&
+    allowed &&
+    details.conference.dynamicStatus === "Live" &&
+    !!hall &&
+    hall.status === "Active";
   const questionQueryKey = `${conferenceSlug}:${hallSlug}:${questionPage}:${questionLimit}:${questionSearch}:${questionRefresh}`;
   const currentQuestions =
     questionResult.key === questionQueryKey ? questionResult.questions : [];
@@ -585,10 +589,11 @@ export function RegisteredHallPage() {
               </div>
             </article>
           )}
-          <section
-            className="registered-questions"
-            aria-labelledby="registered-questions-title"
-          >
+          {details.conference.dynamicStatus === "Live" && (
+            <section
+              className="registered-questions"
+              aria-labelledby="registered-questions-title"
+            >
             <div className="registered-questions-heading">
               <div>
                 <span className="eyebrow">QUESTIONS FOR THIS HALL</span>
@@ -715,7 +720,8 @@ export function RegisteredHallPage() {
                   : "You have not submitted a question for this hall yet."}
               </p>
             )}
-          </section>
+            </section>
+          )}
           {questionDialogOpen &&
             details.conference.dynamicStatus === "Live" && (
               <div className="conference-question-overlay">
