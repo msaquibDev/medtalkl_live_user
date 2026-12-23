@@ -7,6 +7,8 @@ import {
   ArrowDownToLine,
   ArrowLeft,
   ArrowRight,
+  CalendarDays,
+  MapPin,
   MessageCircle,
   Play,
   Search,
@@ -27,6 +29,7 @@ import {
   fetchRegisteredConferenceDetails,
   type RegisteredConferenceDetails,
 } from "@/lib/conference-content";
+import { formatDateTime } from "@/lib/date-time";
 import {
   fetchMyConferenceHallQuestions,
   submitConferenceHallQuestion,
@@ -133,19 +136,25 @@ export function RegisteredConferencePage() {
     details?.halls.filter(
       (hall) => hall.status === "Active" && Boolean(hall.slug),
     ) || [];
+  const scheduleStart = formatDateTime(conference?.startDateTime);
+  const scheduleEnd = formatDateTime(conference?.endDateTime);
+  const schedule =
+    scheduleStart && scheduleEnd
+      ? `${scheduleStart} - ${scheduleEnd}`
+      : scheduleStart || scheduleEnd || "Dates to be announced";
+  const speciality =
+    conference && typeof conference.specialityId === "object"
+      ? conference.specialityId.specialityName
+      : undefined;
 
   return (
-    <MemberPageFrame
-      title={conference?.conferenceName || "Conference"}
-      intro="Explore the halls and available conference streams."
-      active="learning"
-    >
-      <Link href="/member/learning" className="back-to">
-        <ArrowLeft size={16} /> Back to My Learning
+    <main className="promo-detail-page public-conference-detail-page registered-conference-page">
+      <Link href="/member/learning" className="promo-back-link">
+        <ArrowLeft size={17} /> Back to My Learning
       </Link>
       {loading ? (
-        <div className="conference-learning-content">
-          <div className="conference-learning-banner-skeleton" />
+        <div className="registered-conference-loading">
+          <div className="registered-conference-hero-skeleton" />
           <HallGridSkeleton />
         </div>
       ) : error ? (
@@ -158,38 +167,68 @@ export function RegisteredConferencePage() {
         </div>
       ) : (
         <>
-          {conference && (
-            <article className="conference-learning-banner">
-              <div className="conference-learning-banner-image">
-                <Image
-                  src={
-                    conference.banner ||
-                    conference.image ||
-                    "/conference-placeholder.svg"
-                  }
-                  alt={`${conference.conferenceName} banner`}
-                  fill
-                  sizes="(max-width: 700px) 92vw, 1100px"
-                  unoptimized
-                />
-              </div>
-              <div>
-                <span className="eyebrow">
-                  {conference.conferenceType} CONFERENCE
+          <section className="promo-detail-hero">
+            <Image
+              src={conferencePoster}
+              alt={`${conference?.conferenceName || "Conference"} banner`}
+              fill
+              priority
+              sizes="(max-width: 700px) calc(100vw - 28px), 1180px"
+              unoptimized
+            />
+          </section>
+          <section className="promo-detail-content registered-conference-details">
+            <div className="public-conference-about">
+              <span className="eyebrow">ABOUT THE CONFERENCE</span>
+              <h2>{conference?.conferenceName}</h2>
+              <ul className="promo-schedule">
+                <li>
+                  <CalendarDays />
+                  {schedule}
+                </li>
+              </ul>
+              <p className="promo-venue">
+                <MapPin />
+                {conference?.venue || "Venue to be announced"}
+              </p>
+              {speciality && <p>{speciality}</p>}
+              <div className="promo-detail-tags">
+                <span>{conference?.dynamicStatus || "Schedule unavailable"}</span>
+                {conference?.conferenceType && (
+                  <span
+                    className={`price-tag ${conference.conferenceType.toLowerCase()}`}
+                  >
+                    {conference.conferenceType}
+                  </span>
+                )}
+                <span className="registered-conference-access-tag">
+                  Registration confirmed
                 </span>
-                <h2>{conference.conferenceName}</h2>
-                <p>{conference.venue || "Venue to be announced"}</p>
               </div>
-            </article>
-          )}
-          <section className="member-section">
+              {conference?.conferenceDetail && (
+                <div className="conference-description">
+                  <h3>About</h3>
+                  <p>{conference.conferenceDetail}</p>
+                </div>
+              )}
+              {conference?.brochureUpload && (
+                <div className="promo-agenda-action">
+                  <a
+                    className="button button-outline"
+                    href={conference.brochureUpload}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <ArrowDownToLine size={16} /> Download brochure
+                  </a>
+                </div>
+              )}
+            </div>
+          </section>
+          <section className="member-section registered-conference-halls">
             <SectionHeading title="Conference halls" />
             {halls.length ? (
               <>
-                <p className="conference-learning-note">
-                  Each active hall is shown with its available stream from the
-                  conference program.
-                </p>
                 <div className="learning-grid hall-grid">
                   {halls.map((hall) => (
                     <Link
@@ -238,7 +277,7 @@ export function RegisteredConferencePage() {
           </section>
         </>
       )}
-    </MemberPageFrame>
+    </main>
   );
 }
 

@@ -6405,6 +6405,37 @@ html {
   gap: 42px;
   padding: 48px 8px 0;
 }
+.registered-conference-details {
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: 42px;
+}
+.registered-conference-details .public-conference-about {
+  max-width: 920px;
+}
+.registered-conference-access-tag {
+  padding: 6px 10px;
+  border: 1px solid #cce9df;
+  border-radius: 20px;
+  color: #087c6c;
+  background: #edf9f4;
+  font-size: 12px;
+  font-weight: 700;
+}
+.registered-conference-halls {
+  margin-top: 42px;
+}
+.registered-conference-loading {
+  display: grid;
+  gap: 26px;
+}
+.registered-conference-hero-skeleton {
+  width: 100%;
+  aspect-ratio: 1878 / 527;
+  overflow: hidden;
+  border-radius: 24px;
+  background: linear-gradient(90deg, #edf2ef 0%, #f8faf9 50%, #edf2ef 100%);
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
 .promo-detail-content h2 {
   margin: 10px 0;
   color: #1b3d46;
@@ -6612,6 +6643,15 @@ html {
     grid-template-columns: 1fr;
     gap: 25px;
     padding: 34px 2px 0;
+  }
+  .registered-conference-details {
+    padding-top: 34px;
+  }
+  .registered-conference-hero-skeleton {
+    border-radius: 18px;
+  }
+  .registered-conference-halls {
+    margin-top: 32px;
   }
   .promo-join-card {
     padding: 24px;
