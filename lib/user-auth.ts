@@ -31,6 +31,11 @@ export type AuthResult = {
   data?: unknown;
 };
 
+export type UserApiOptions = {
+  refreshOnUnauthorized?: boolean;
+  unauthorizedFallback?: string;
+};
+
 export function getAccessToken() {
   return typeof window === "undefined"
     ? null
@@ -48,6 +53,7 @@ async function requestUserApi<T>(
   options: RequestInit = {},
   authenticated = false,
   allowRefresh = true,
+  unauthorizedFallback?: string,
 ): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body && !(options.body instanceof FormData)) {
@@ -94,7 +100,13 @@ async function requestUserApi<T>(
     }
 
     try {
-      return await requestUserApi<T>(path, options, authenticated, false);
+      return await requestUserApi<T>(
+        path,
+        options,
+        authenticated,
+        false,
+        unauthorizedFallback,
+      );
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 401) {
         saveAccessToken(null);
@@ -111,7 +123,8 @@ async function requestUserApi<T>(
     throw createApiError(
       response.status,
       payload?.message,
-      authenticated || path === "/auth/refresh-token",
+      (authenticated && allowRefresh) || path === "/auth/refresh-token",
+      unauthorizedFallback,
     );
   }
   return payload as T;
@@ -121,8 +134,15 @@ export function userApi<T = AuthResult>(
   path: string,
   options: RequestInit = {},
   authenticated = false,
+  apiOptions: UserApiOptions = {},
 ) {
-  return requestUserApi<T>(path, options, authenticated);
+  return requestUserApi<T>(
+    path,
+    options,
+    authenticated,
+    apiOptions.refreshOnUnauthorized ?? true,
+    apiOptions.unauthorizedFallback,
+  );
 }
 
 export function tokenFrom(result: AuthResult): string | null {

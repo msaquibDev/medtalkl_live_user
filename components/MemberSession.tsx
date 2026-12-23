@@ -98,7 +98,9 @@ export function MemberSessionProvider({ children }: { children: ReactNode }) {
         if (active && requestVersion === syncVersion.current) {
           saveAccessToken(null);
           commitMember(null);
-          if (cause instanceof ApiError) notifyError(cause);
+          if (cause instanceof ApiError && cause.status !== 401) {
+            notifyError(cause);
+          }
         }
       } finally {
         if (active && requestVersion === syncVersion.current) {
@@ -109,12 +111,7 @@ export function MemberSessionProvider({ children }: { children: ReactNode }) {
 
     void sync();
     const handleMemberUpdated = () => void sync(true);
-    const handleSessionExpired = () => {
-      setMember(null);
-      notifyError("Your session has expired. Sign in again to continue.", {
-        id: "session-expired",
-      });
-    };
+    const handleSessionExpired = () => setMember(null);
     window.addEventListener("medtalk:member-updated", handleMemberUpdated);
     window.addEventListener("medtalk:session-expired", handleSessionExpired);
     return () => {

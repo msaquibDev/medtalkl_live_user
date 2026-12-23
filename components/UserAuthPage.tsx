@@ -89,6 +89,18 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
         );
       } else {
         setOtpRequestState("failed");
+        if (
+          mode === "login" &&
+          cause instanceof Error &&
+          /email address is not registered/i.test(cause.message)
+        ) {
+          setSent(false);
+          setTarget("");
+          setOtpRequestState("idle");
+          notifyError(cause);
+          router.replace(`/register${preservedNext}`);
+          return;
+        }
         notifyError(cause);
       }
     } finally {
@@ -161,7 +173,11 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
           mode === "register" ? "Your account is ready." : "You are signed in.",
         );
         const next = new URLSearchParams(window.location.search).get("next");
-        router.push(next?.startsWith("/") ? next : "/member/dashboard");
+        router.push(
+          next?.startsWith("/") && !next.startsWith("//")
+            ? next
+            : "/member/dashboard",
+        );
       }
     } catch (cause) {
       notifyError(cause);
@@ -176,7 +192,7 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
         <form className="auth-form" onSubmit={submit}>
           <div className="auth-form-heading">
             <Image
-              src="/Medtalk-Logo.png"
+              src="/MedTalk-Logo.png"
               alt="Meditalk"
               width={220}
               height={80}
@@ -331,7 +347,7 @@ export function UserAuthPage({ mode }: { mode: "login" | "register" }) {
             ) : mode === "login" ? (
               <>
                 New to Medtalk Live?{" "}
-                <Link href={`/register${preservedNext}`}>
+              <Link href={`/register${preservedNext}`}>
                   Create an account
                 </Link>
               </>

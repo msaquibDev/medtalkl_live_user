@@ -16,7 +16,9 @@ import {
 import {
   saveAccessToken,
   userApi,
+  type AuthResult,
 } from "@/lib/user-auth";
+import { notifyError, notifySuccess } from "@/lib/notifications";
 
 export function MemberHeader({
   signedIn = false,
@@ -195,12 +197,30 @@ function SiteLayoutContent({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   async function logout() {
-    await userApi("/auth/logout", { method: "POST" }, true).catch(
-      () => undefined,
-    );
-    saveAccessToken(null);
-    setMember(null);
-    router.push("/");
+    try {
+      const result = await userApi<AuthResult>(
+        "/auth/logout",
+        { method: "POST" },
+        true,
+        {
+          refreshOnUnauthorized: false,
+          unauthorizedFallback:
+            "The server could not confirm sign out. You have been signed out on this device.",
+        },
+      );
+      if (result?.success === false) {
+        throw new Error(
+          result.message || "The server could not confirm sign out.",
+        );
+      }
+      notifySuccess(result?.message || "You are signed out.");
+    } catch (cause) {
+      notifyError(cause);
+    } finally {
+      saveAccessToken(null);
+      setMember(null);
+      router.push("/");
+    }
   }
 
   const headerSignedIn = authReady && Boolean(member);

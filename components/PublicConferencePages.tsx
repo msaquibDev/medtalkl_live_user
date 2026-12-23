@@ -2,7 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import {
+  useParams,
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -344,7 +349,10 @@ export function PublicConferenceListing() {
           Search
         </button>
       </form>
-      <nav className="filter-tabs conference-filter-tabs" aria-label="Conference status">
+      <nav
+        className="filter-tabs conference-filter-tabs"
+        aria-label="Conference status"
+      >
         {LISTING_STATUSES.map((item) => (
           <Link
             key={item}
@@ -412,6 +420,7 @@ export function PublicConferenceListing() {
 export function PublicConferenceDetail() {
   const params = useParams<{ id?: string; slug?: string }>();
   const slug = params.slug || params.id || "";
+  const pathname = usePathname();
   const router = useRouter();
   const search = useSearchParams();
   const { member, ready, setMember } = useMemberSession(false);
@@ -622,12 +631,12 @@ export function PublicConferenceDetail() {
       } catch {
         const returnParams = new URLSearchParams({ register: intent });
         if (coupon) returnParams.set("coupon", coupon);
-        const returnUrl = `/member/conferences/${slug}?${returnParams.toString()}`;
+        const returnUrl = `${pathname}?${returnParams.toString()}`;
         router.push(`/login?next=${encodeURIComponent(returnUrl)}`);
         return false;
       }
     },
-    [router, setMember, slug],
+    [pathname, router, setMember],
   );
 
   const handleFreeRegistration = useCallback(async () => {
@@ -896,7 +905,7 @@ export function PublicConferenceDetail() {
     const intentKey = `${slug}:${registrationIntent}:${requestedCoupon}`;
     if (autoIntentHandled.current === intentKey) return;
     autoIntentHandled.current = intentKey;
-    router.replace(`/member/conferences/${slug}`);
+    router.replace(pathname);
     if (
       registration?.registrationStatus === "Confirmed" &&
       (registration.paymentStatus === "Success" ||
@@ -923,6 +932,7 @@ export function PublicConferenceDetail() {
     });
   }, [
     member,
+    pathname,
     ready,
     record,
     registration,
@@ -988,6 +998,16 @@ export function PublicConferenceDetail() {
             <div className="public-conference-about">
               <span className="eyebrow">ABOUT THE CONFERENCE</span>
               <h2>{conference.name}</h2>
+              <ul className="promo-schedule">
+                <li>
+                  <CalendarDays />
+                  {schedule}
+                </li>
+              </ul>
+              <p className="promo-venue">
+                <MapPin />
+                {conference.venue}
+              </p>
               {conference.speciality && <p>{conference.speciality}</p>}
               <div className="promo-detail-tags">
                 <span>{category || "Schedule unavailable"}</span>
@@ -995,13 +1015,6 @@ export function PublicConferenceDetail() {
                   {conference.type}
                 </span>
               </div>
-              <h3>Conference schedule</h3>
-              <ul className="promo-schedule">
-                <li>
-                  <CalendarDays />
-                  {schedule}
-                </li>
-              </ul>
               {conference.details && (
                 <div className="conference-description">
                   <h3>About</h3>
@@ -1020,11 +1033,6 @@ export function PublicConferenceDetail() {
                   </a>
                 </div>
               )}
-              <h3>Venue</h3>
-              <p className="promo-venue">
-                <MapPin />
-                {conference.venue}
-              </p>
             </div>
             <aside
               className={`promo-join-card${registrationConfirmed ? " promo-join-card-confirmed" : ""}`}
@@ -1104,7 +1112,7 @@ export function PublicConferenceDetail() {
                           ? "Validating..."
                           : member
                             ? "Validate & Register"
-                            : "Join now"}
+                            : "Pay & Join Now"}
                         <ArrowRight size={19} />
                       </button>
                     </>
@@ -1119,7 +1127,7 @@ export function PublicConferenceDetail() {
                         ? "Registering..."
                         : member
                           ? "Register for free"
-                          : "Join now"}
+                          : "Pay & Join Now"}
                       <ArrowRight size={19} />
                     </button>
                   ) : (
@@ -1139,7 +1147,7 @@ export function PublicConferenceDetail() {
                           ? "Payment pending"
                           : paymentStatus === "error"
                             ? "Check payment status"
-                            : "Join now"}
+                            : "Pay & Join Now"}
                       <ArrowRight size={19} />
                     </button>
                   )}

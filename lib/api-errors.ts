@@ -36,6 +36,7 @@ export function createApiError(
   status: number,
   backendMessage?: unknown,
   authenticated = false,
+  unauthorizedFallback?: string,
 ) {
   const message = safeBackendMessage(backendMessage);
   let userMessage: string;
@@ -45,7 +46,9 @@ export function createApiError(
   } else if (status === 401) {
     userMessage = authenticated
       ? "Your session has expired. Sign in again to continue."
-      : message || "We could not verify your sign-in details.";
+      : message ||
+        unauthorizedFallback ||
+        "We could not verify your sign-in details.";
   } else if (status === 403) {
     userMessage = message || "You do not have permission to complete this action.";
   } else if (status === 404) {

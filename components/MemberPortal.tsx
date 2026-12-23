@@ -773,7 +773,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             }}
           >
             <Image
-              src="/Medtalk-Logo.png"
+              src="/MedTalk-Logo.png"
               alt="Meditalk"
               width={220}
               height={80}
@@ -1987,16 +1987,21 @@ export function ProfilePage() {
 
   async function logout(allDevices = false) {
     setBusy(true);
-    let completed = false;
+    let successMessage = "";
     try {
       const result = await userApi<AuthResult>(
         allDevices ? "/auth/logout-all" : "/auth/logout",
         { method: "POST" },
         true,
+        {
+          refreshOnUnauthorized: false,
+          unauthorizedFallback:
+            "The server could not confirm sign out. You have been signed out on this device.",
+        },
       );
       if (result.success === false)
         throw new Error(result.message || "Could not log out.");
-      completed = true;
+      successMessage = result.message || "You are signed out.";
     } catch (cause) {
       notifyError(cause);
     } finally {
@@ -2005,7 +2010,7 @@ export function ProfilePage() {
       router.replace("/login");
       setBusy(false);
     }
-    if (completed) notifySuccess("You are signed out.");
+    if (successMessage) notifySuccess(successMessage);
   }
   return (
     <MemberPageFrame
