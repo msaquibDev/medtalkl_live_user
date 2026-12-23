@@ -13,7 +13,11 @@ import {
   Stethoscope,
   Video,
 } from "lucide-react";
-import type { ConferenceCardItem, Faculty, FacultyVideo } from "@/lib/catalog/model";
+import type {
+  ConferenceCardItem,
+  Faculty,
+  FacultyVideo,
+} from "@/lib/catalog/model";
 import { getAccessToken } from "@/lib/user-auth";
 import { useMemberSessionState } from "@/components/MemberSession";
 import { MemberFrameSkeleton } from "@/components/MemberLoadingSkeletons";
@@ -21,6 +25,7 @@ import { MemberFrameSkeleton } from "@/components/MemberLoadingSkeletons";
 export function useMemberSession(requireAuth = true) {
   const router = useRouter();
   const { member, ready, setMember } = useMemberSessionState();
+  // console.log("useMemberSession", { member, ready, requireAuth });
 
   useEffect(() => {
     if (!requireAuth || !ready || member || getAccessToken()) return;
@@ -50,8 +55,15 @@ export function PublicMemberPageFrame({
     <main className="member-page">
       <div className="member-welcome">
         <div>
-          <span className="eyebrow">{active ? active.toUpperCase() : "EXPLORE MEDITALK"}</span>
-          {title && <h1>{title}<span className="welcome-mark">.</span></h1>}
+          <span className="eyebrow">
+            {active ? active.toUpperCase() : "EXPLORE MEDITALK"}
+          </span>
+          {title && (
+            <h1>
+              {title}
+              <span className="welcome-mark">.</span>
+            </h1>
+          )}
           {intro && <p>{intro}</p>}
         </div>
       </div>
@@ -82,7 +94,7 @@ export function MemberPageFrame({
             {active ? `MY ${active.toUpperCase()}` : "YOUR LEARNING SPACE"}
           </span>
           <h1>
-            {title || `Hello, ${member.name.split(" ")[0]}`}
+            {title || `Hello, ${member.name}`}
             <span className="welcome-mark">.</span>
           </h1>
           {intro && <p>{intro}</p>}
@@ -106,7 +118,9 @@ export function ConferenceCard({
 }) {
   const buttonText =
     action === "view"
-      ? conference.status === "Recorded" ? "View recording" : "View conference"
+      ? conference.status === "Recorded"
+        ? "View recording"
+        : "View conference"
       : action === "dashboard"
         ? conference.type === "Paid" && !purchased
           ? "Pay now"
@@ -139,14 +153,25 @@ export function ConferenceCard({
           {conference.start}
           {conference.end ? ` – ${conference.end}` : ""}
         </p>
-        <p className="info-line"><MapPin />{conference.venue}</p>
+        <p className="info-line">
+          <MapPin />
+          {conference.venue}
+        </p>
         {conference.agenda ? (
-          <a className="agenda-link" href={conference.agenda} target="_blank" rel="noreferrer" download>
-            <ArrowDownToLine />Download Agenda
+          <a
+            className="agenda-link"
+            href={conference.agenda}
+            target="_blank"
+            rel="noreferrer"
+            download
+          >
+            <ArrowDownToLine />
+            Download Agenda
           </a>
         ) : (
           <span className="agenda-link is-disabled" aria-disabled="true">
-            <ArrowDownToLine />Download Agenda
+            <ArrowDownToLine />
+            Download Agenda
           </span>
         )}
         <div className="card-tags">
@@ -155,10 +180,23 @@ export function ConferenceCard({
         </div>
         <a
           className={`button conference-cta ${action === "view" ? "button-outline" : "button-primary"}`}
-          href={href || (action === "register" ? "/register" : action === "dashboard" && conference.type === "Paid" && !purchased ? `/member/checkout/conference/${conference.apiId || conference.id}` : `/member/conferences/${encodeURIComponent(conference.slug || conference.apiId || String(conference.id))}`)}
+          href={
+            href ||
+            (action === "register"
+              ? "/register"
+              : action === "dashboard" &&
+                  conference.type === "Paid" &&
+                  !purchased
+                ? `/member/checkout/conference/${conference.apiId || conference.id}`
+                : `/member/conferences/${encodeURIComponent(conference.slug || conference.apiId || String(conference.id))}`)
+          }
         >
           {buttonText}
-          {conference.status === "Live" && action === "dashboard" ? <Play size={14} fill="currentColor" /> : <ArrowRight size={15} />}
+          {conference.status === "Live" && action === "dashboard" ? (
+            <Play size={14} fill="currentColor" />
+          ) : (
+            <ArrowRight size={15} />
+          )}
         </a>
       </div>
     </article>
@@ -182,7 +220,12 @@ export function SectionHeading({
         {kicker && <span className="eyebrow">{kicker}</span>}
         <h2>{title}</h2>
       </div>
-      {href && <Link href={href}>{link}<ArrowRight size={16} /></Link>}
+      {href && (
+        <Link href={href}>
+          {link}
+          <ArrowRight size={16} />
+        </Link>
+      )}
     </div>
   );
 }
@@ -200,24 +243,48 @@ export function VideoCard({
 }) {
   return (
     <Link
-      href={video.type === "Paid" && !purchased ? `/member/checkout/video/${video.id}` : `/member/videos/${video.id}`}
+      href={
+        video.type === "Paid" && !purchased
+          ? `/member/checkout/video/${video.id}`
+          : `/member/videos/${video.id}`
+      }
       className={`conference-card faculty-video-card ${compact ? "compact" : ""}`}
     >
       <div className="conference-cover video-thumb">
-        <span className="play-button"><Play size={17} fill="currentColor" /></span>
-        <span className="video-duration">{video.type === "Paid" ? video.amount : "Free"}</span>
+        <span className="play-button">
+          <Play size={17} fill="currentColor" />
+        </span>
+        <span className="video-duration">
+          {video.type === "Paid" ? video.amount : "Free"}
+        </span>
       </div>
       <div className="conference-card-body">
         <div className="conference-title-row">
           <h3>{video.title}</h3>
-          <span className={`price-tag ${video.type.toLowerCase()}`}>{video.type}</span>
+          <span className={`price-tag ${video.type.toLowerCase()}`}>
+            {video.type}
+          </span>
         </div>
-        <p className="info-line"><Video />{faculty.name}</p>
-        <p className="info-line"><Stethoscope />{video.speciality}</p>
-        <p className="info-line"><MapPin />{faculty.institute}</p>
-        <div className="card-tags"><span>Faculty Video</span><span>{video.type}</span></div>
+        <p className="info-line">
+          <Video />
+          {faculty.name}
+        </p>
+        <p className="info-line">
+          <Stethoscope />
+          {video.speciality}
+        </p>
+        <p className="info-line">
+          <MapPin />
+          {faculty.institute}
+        </p>
+        <div className="card-tags">
+          <span>Faculty Video</span>
+          <span>{video.type}</span>
+        </div>
         <span className="button conference-cta button-primary">
-          {video.type === "Paid" && !purchased ? `Pay now · ${video.amount}` : "View Video"}{" "}
+          {video.type === "Paid" && !purchased
+            ? `Pay now · ${video.amount}`
+            : "View Video"}{" "}
           <ArrowRight size={15} />
         </span>
       </div>

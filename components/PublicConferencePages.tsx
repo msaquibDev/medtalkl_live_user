@@ -1127,7 +1127,7 @@ export function PublicConferenceDetail() {
                         ? "Registering..."
                         : member
                           ? "Register for free"
-                          : "Pay & Join Now"}
+                          : "Join now"}
                       <ArrowRight size={19} />
                     </button>
                   ) : (

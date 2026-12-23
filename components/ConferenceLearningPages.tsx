@@ -193,7 +193,9 @@ export function RegisteredConferencePage() {
               </p>
               {speciality && <p>{speciality}</p>}
               <div className="promo-detail-tags">
-                <span>{conference?.dynamicStatus || "Schedule unavailable"}</span>
+                <span>
+                  {conference?.dynamicStatus || "Schedule unavailable"}
+                </span>
                 {conference?.conferenceType && (
                   <span
                     className={`price-tag ${conference.conferenceType.toLowerCase()}`}
@@ -507,9 +509,9 @@ export function RegisteredHallPage() {
     >
       <Link
         href={`/member/learning/conferences/${encodeURIComponent(conferenceSlug)}`}
-        className="back-to"
+        className="promo-back-link"
       >
-        <ArrowLeft size={16} /> Back to {name} halls
+        <ArrowLeft size={17} /> Back to {name} halls
       </Link>
       {loading ? (
         <VideoPlayerSkeleton />
@@ -633,132 +635,132 @@ export function RegisteredHallPage() {
               className="registered-questions"
               aria-labelledby="registered-questions-title"
             >
-            <div className="registered-questions-heading">
-              <div>
-                <span className="eyebrow">QUESTIONS FOR THIS HALL</span>
-                <h2 id="registered-questions-title">Your questions</h2>
+              <div className="registered-questions-heading">
+                <div>
+                  <span className="eyebrow">QUESTIONS FOR THIS HALL</span>
+                  <h2 id="registered-questions-title">Your questions</h2>
+                </div>
+                {details.conference.dynamicStatus === "Live" &&
+                  (!streamLink || !validStream) && (
+                    <button
+                      className="button button-primary registered-question-button"
+                      type="button"
+                      onClick={openQuestionDialog}
+                    >
+                      <MessageCircle size={17} /> Ask a question
+                    </button>
+                  )}
               </div>
-              {details.conference.dynamicStatus === "Live" &&
-                (!streamLink || !validStream) && (
-                  <button
-                    className="button button-primary registered-question-button"
-                    type="button"
-                    onClick={openQuestionDialog}
-                  >
-                    <MessageCircle size={17} /> Ask a question
-                  </button>
-                )}
-            </div>
-            <form
-              className="registered-question-search"
-              onSubmit={handleQuestionSearch}
-            >
-              <div className="registered-question-search-field">
-                <Search size={17} aria-hidden="true" />
-                <input
-                  type="search"
-                  value={questionSearchInput}
-                  onChange={(event) =>
-                    setQuestionSearchInput(event.target.value)
-                  }
-                  placeholder="Search your questions"
-                  aria-label="Search your submitted questions"
-                />
-                {questionSearchInput && (
-                  <button
-                    type="button"
-                    aria-label="Clear question search"
-                    onClick={() => {
-                      setQuestionSearchInput("");
-                      setQuestionSearch("");
+              <form
+                className="registered-question-search"
+                onSubmit={handleQuestionSearch}
+              >
+                <div className="registered-question-search-field">
+                  <Search size={17} aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={questionSearchInput}
+                    onChange={(event) =>
+                      setQuestionSearchInput(event.target.value)
+                    }
+                    placeholder="Search your questions"
+                    aria-label="Search your submitted questions"
+                  />
+                  {questionSearchInput && (
+                    <button
+                      type="button"
+                      aria-label="Clear question search"
+                      onClick={() => {
+                        setQuestionSearchInput("");
+                        setQuestionSearch("");
+                        setQuestionPage(1);
+                      }}
+                    >
+                      <X size={16} />
+                    </button>
+                  )}
+                </div>
+                <label className="registered-question-limit">
+                  Per page
+                  <select
+                    value={questionLimit}
+                    onChange={(event) => {
+                      setQuestionLimit(Number(event.target.value));
                       setQuestionPage(1);
                     }}
                   >
-                    <X size={16} />
-                  </button>
-                )}
-              </div>
-              <label className="registered-question-limit">
-                Per page
-                <select
-                  value={questionLimit}
-                  onChange={(event) => {
-                    setQuestionLimit(Number(event.target.value));
-                    setQuestionPage(1);
-                  }}
-                >
-                  <option value={10}>10</option>
-                  <option value={20}>20</option>
-                  <option value={50}>50</option>
-                </select>
-              </label>
-              <button className="button button-outline" type="submit">
-                Search
-              </button>
-            </form>
-            {questionsLoading ? (
-              <p className="registered-questions-state" role="status">
-                Loading your questions...
-              </p>
-            ) : questionsError ? (
-              <p className="conference-action-error" role="alert">
-                {questionsError}
-              </p>
-            ) : currentQuestions.length ? (
-              <>
-                <ul className="registered-question-list">
-                  {currentQuestions.map((question, index) => (
-                    <li
-                      key={
-                        question._id ||
-                        `${question.createdAt || "question"}-${index}`
-                      }
-                    >
-                      <p>{question.question}</p>
-                      {question.createdAt && (
-                        <time dateTime={question.createdAt}>
-                          {questionDateLabel(question.createdAt)}
-                        </time>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                <div className="registered-question-pagination">
-                  <span>
-                    Page {questionPagination?.page || questionPage} of{" "}
-                    {questionTotalPages}
-                    {typeof questionPagination?.total === "number" &&
-                      ` · ${questionPagination.total} total`}
-                  </span>
-                  <div>
-                    <button
-                      className="button button-outline"
-                      type="button"
-                      disabled={!questionHasPrevious || questionsLoading}
-                      onClick={() =>
-                        setQuestionPage((page) => Math.max(1, page - 1))
-                      }
-                    >
-                      Previous
-                    </button>
-                    <button
-                      className="button button-outline"
-                      type="button"
-                      disabled={!questionHasNext || questionsLoading}
-                      onClick={() => setQuestionPage((page) => page + 1)}
-                    >
-                      Next
-                    </button>
+                    <option value={10}>10</option>
+                    <option value={20}>20</option>
+                    <option value={50}>50</option>
+                  </select>
+                </label>
+                <button className="button button-outline" type="submit">
+                  Search
+                </button>
+              </form>
+              {questionsLoading ? (
+                <p className="registered-questions-state" role="status">
+                  Loading your questions...
+                </p>
+              ) : questionsError ? (
+                <p className="conference-action-error" role="alert">
+                  {questionsError}
+                </p>
+              ) : currentQuestions.length ? (
+                <>
+                  <ul className="registered-question-list">
+                    {currentQuestions.map((question, index) => (
+                      <li
+                        key={
+                          question._id ||
+                          `${question.createdAt || "question"}-${index}`
+                        }
+                      >
+                        <p>{question.question}</p>
+                        {question.createdAt && (
+                          <time dateTime={question.createdAt}>
+                            {questionDateLabel(question.createdAt)}
+                          </time>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="registered-question-pagination">
+                    <span>
+                      Page {questionPagination?.page || questionPage} of{" "}
+                      {questionTotalPages}
+                      {typeof questionPagination?.total === "number" &&
+                        ` · ${questionPagination.total} total`}
+                    </span>
+                    <div>
+                      <button
+                        className="button button-outline"
+                        type="button"
+                        disabled={!questionHasPrevious || questionsLoading}
+                        onClick={() =>
+                          setQuestionPage((page) => Math.max(1, page - 1))
+                        }
+                      >
+                        Previous
+                      </button>
+                      <button
+                        className="button button-outline"
+                        type="button"
+                        disabled={!questionHasNext || questionsLoading}
+                        onClick={() => setQuestionPage((page) => page + 1)}
+                      >
+                        Next
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </>
-            ) : (
-              <p className="registered-questions-state">
-                {questionSearch
-                  ? "No submitted questions match your search."
-                  : "You have not submitted a question for this hall yet."}
-              </p>
-            )}
+                </>
+              ) : (
+                <p className="registered-questions-state">
+                  {questionSearch
+                    ? "No submitted questions match your search."
+                    : "You have not submitted a question for this hall yet."}
+                </p>
+              )}
             </section>
           )}
           {questionDialogOpen &&

@@ -155,39 +155,46 @@ function useConfirmedConferenceRegistrations(member: Member | null) {
       .then(([items, conferencesResponse]) => {
         if (active) {
           const conferenceById = new Map(
-            (conferencesResponse?.data || []).map((conference) => [conference._id, conference]),
+            (conferencesResponse?.data || []).map((conference) => [
+              conference._id,
+              conference,
+            ]),
           );
-          const enriched: ConferenceRegistration[] = items.map((registration) => {
-            const conferenceId = conferenceIdFromRegistration(registration);
-            const publicConference = conferenceById.get(conferenceId);
-            if (!publicConference) return registration;
-            if (typeof registration.conferenceId === "object") {
+          const enriched: ConferenceRegistration[] = items.map(
+            (registration) => {
+              const conferenceId = conferenceIdFromRegistration(registration);
+              const publicConference = conferenceById.get(conferenceId);
+              if (!publicConference) return registration;
+              if (typeof registration.conferenceId === "object") {
+                return {
+                  ...registration,
+                  conferenceId: {
+                    ...registration.conferenceId,
+                    slug:
+                      registration.conferenceId.slug || publicConference.slug,
+                  },
+                };
+              }
               return {
                 ...registration,
                 conferenceId: {
-                  ...registration.conferenceId,
-                  slug: registration.conferenceId.slug || publicConference.slug,
+                  _id: conferenceId,
+                  slug: publicConference.slug,
+                  conferenceName: publicConference.conferenceName,
+                  startDateTime: publicConference.startDateTime,
+                  endDateTime: publicConference.endDateTime,
+                  venue: publicConference.venue,
+                  conferenceType: publicConference.conferenceType,
+                  amount: publicConference.amount ?? undefined,
+                  banner: publicConference.banner,
+                  image: publicConference.image,
+                  status:
+                    publicConference.dynamicStatus || ("Unknown" as const),
+                  dynamicStatus: publicConference.dynamicStatus,
                 },
               };
-            }
-            return {
-              ...registration,
-              conferenceId: {
-                _id: conferenceId,
-                slug: publicConference.slug,
-                conferenceName: publicConference.conferenceName,
-                startDateTime: publicConference.startDateTime,
-                endDateTime: publicConference.endDateTime,
-                venue: publicConference.venue,
-                conferenceType: publicConference.conferenceType,
-                amount: publicConference.amount ?? undefined,
-                banner: publicConference.banner,
-                image: publicConference.image,
-                status: publicConference.dynamicStatus || ("Unknown" as const),
-                dynamicStatus: publicConference.dynamicStatus,
-              },
-            };
-          });
+            },
+          );
           setResult({
             key,
             registrations: enriched.filter(canAccessConferenceRegistration),
@@ -659,7 +666,7 @@ export function PromotionalConferencePage() {
           </div>
           <aside className="promo-join-card">
             <span className="eyebrow">BE PART OF IT</span>
-            <h2>Join the conversation.</h2>
+            {/* <h2>Join the conversation.</h2> */}
             <p>
               Create your Meditalk Live account to continue with conference
               registration.
@@ -1829,9 +1836,10 @@ function conferenceCardFromRegistration(
 }
 
 function registeredConferenceHref(registration: ConferenceRegistration) {
-  const conference = typeof registration.conferenceId === "object"
-    ? registration.conferenceId
-    : null;
+  const conference =
+    typeof registration.conferenceId === "object"
+      ? registration.conferenceId
+      : null;
   return conference?.slug
     ? `/member/learning/conferences/${encodeURIComponent(conference.slug)}`
     : "/member/conferences?status=Past";
@@ -1973,9 +1981,7 @@ export function ProfilePage() {
       saveMember({ ...profileMember, profileImage: data.profileImage });
       setImagePreview("");
       if (imageInputRef.current) imageInputRef.current.value = "";
-      notifySuccess(
-        result.message || "Profile image updated successfully.",
-      );
+      notifySuccess(result.message || "Profile image updated successfully.");
     } catch (cause) {
       notifyError(cause);
       setImagePreview("");
