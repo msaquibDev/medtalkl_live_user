@@ -13,8 +13,11 @@ import {
 } from "lucide-react";
 import { MemberPageFrame, useMemberSession } from "@/components/MemberComponents";
 import {
+  conferenceRegistrationPaymentState,
   conferenceIdFromRegistration,
   createCashfreeOrder,
+  findExistingRegistration,
+  isConferenceRegistrationConfirmed,
   startCashfreeCheckout,
   verifyCashfreeOrder,
   type ConferenceRegistration,
@@ -76,6 +79,7 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
   const [checking, setChecking] = useState(0);
   const [retrying, setRetrying] = useState(false);
   const retryLock = useRef(false);
+  const confirmedRegistrationRef = useRef(false);
 
   const queryOrderId = search.get("order_id") || search.get("orderId") || "";
   const queryRegistrationId = search.get("registrationId") || "";
@@ -84,9 +88,8 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
 
   useEffect(() => {
     if (!ready || !member) return;
-    const orderId = page === "return"
-      ? queryOrderId
-      : queryOrderId || sessionStorage.getItem(ORDER_KEY) || "";
+    if (retryLock.current) return;
+    const orderId = queryOrderId || sessionStorage.getItem(ORDER_KEY) || "";
     const registrationId = queryRegistrationId || sessionStorage.getItem(REGISTRATION_KEY) || "";
     if (!orderId) {
       queueMicrotask(() => {
@@ -109,17 +112,24 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
       const verified = await verifyCashfreeOrder(orderId);
       if (!active) return;
 
+      if (confirmedRegistrationRef.current && verified.type !== "success") {
+        setState("success");
+        setMessage("Your payment is confirmed and your registration is complete.");
+        return;
+      }
+
       const verifiedRegistration = verified.type === "error" ? null : verified.registration;
       const resolvedRegistrationId = verifiedRegistration?._id || registrationId;
       const conferenceId = verifiedRegistration
         ? conferenceIdFromRegistration(verifiedRegistration)
         : queryConferenceId || sessionStorage.getItem(CONFERENCE_KEY) || "";
       const conferenceSlug = relatedSlug(verifiedRegistration, queryConferenceSlug);
-      setRegistration(verifiedRegistration);
+      if (verifiedRegistration) setRegistration(verifiedRegistration);
       setResolvedConferenceId(conferenceId);
       setResolvedConferenceSlug(conferenceSlug || "");
 
       if (verified.type === "success") {
+        confirmedRegistrationRef.current = true;
         clearStoredCashfreeOrder(orderId);
         window.dispatchEvent(new Event("medtalk:learning-updated"));
         setState("success");
@@ -188,6 +198,7 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
     queryOrderId,
     queryRegistrationId,
     ready,
+    retrying,
     router,
   ]);
 
@@ -207,6 +218,31 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
     try {
       await currentUser();
       if (!getAccessToken()) throw new Error("Your session expired. Sign in again before retrying.");
+      const currentOrderId =
+        registration?.cashfreeOrderId ||
+        queryOrderId ||
+        sessionStorage.getItem(ORDER_KEY) ||
+        "";
+      if (currentOrderId) {
+        const currentStatus = await verifyCashfreeOrder(currentOrderId);
+        if (currentStatus.type === "success") {
+          confirmedRegistrationRef.current = true;
+          if (currentStatus.registration) setRegistration(currentStatus.registration);
+          clearStoredCashfreeOrder(currentOrderId);
+          window.dispatchEvent(new Event("medtalk:learning-updated"));
+          setState("success");
+          setMessage("Your payment is confirmed and your registration is complete.");
+          return;
+        }
+        if (currentStatus.type === "error") {
+          setState("error");
+          setMessage(
+            `${currentStatus.message} No new payment was started because the existing order could not be checked.`,
+          );
+          return;
+        }
+        if (currentStatus.registration) setRegistration(currentStatus.registration);
+      }
       const order = await createCashfreeOrder(conferenceId);
       orderCreated = true;
       const conferenceSlug = relatedSlug(registration, queryConferenceSlug || resolvedConferenceSlug);
@@ -214,12 +250,73 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
       sessionStorage.setItem(REGISTRATION_KEY, order.registrationId);
       sessionStorage.setItem(CONFERENCE_KEY, conferenceId);
       if (conferenceSlug) sessionStorage.setItem(CONFERENCE_SLUG_KEY, conferenceSlug);
+      setResolvedConferenceId(conferenceId);
+      setResolvedConferenceSlug(conferenceSlug || "");
+      router.replace(
+        resultHref(page, order.orderId, order.registrationId, conferenceId, conferenceSlug),
+      );
       const checkout = await startCashfreeCheckout(order);
       if (!checkout?.redirect) setChecking((value) => value + 1);
     } catch (cause) {
-      notifyError(cause);
-      setMessage("");
-      if (orderCreated) setState("error");
+      const existing = await findExistingRegistration(conferenceId).catch(
+        () => null,
+      );
+      if (existing) setRegistration(existing);
+
+      if (isConferenceRegistrationConfirmed(existing)) {
+        confirmedRegistrationRef.current = true;
+        setState("success");
+        setMessage("Your payment is confirmed and your registration is complete.");
+        const orderId = sessionStorage.getItem(ORDER_KEY);
+        if (orderId) clearStoredCashfreeOrder(orderId);
+        window.dispatchEvent(new Event("medtalk:learning-updated"));
+      } else {
+        const orderId =
+          (orderCreated && sessionStorage.getItem(ORDER_KEY)) ||
+          existing?.cashfreeOrderId ||
+          "";
+        if (orderId) {
+          sessionStorage.setItem(ORDER_KEY, orderId);
+          if (existing?._id) sessionStorage.setItem(REGISTRATION_KEY, existing._id);
+          sessionStorage.setItem(CONFERENCE_KEY, conferenceId);
+          const conferenceSlug = relatedSlug(
+            existing,
+            queryConferenceSlug || resolvedConferenceSlug,
+          );
+          if (conferenceSlug) {
+            sessionStorage.setItem(CONFERENCE_SLUG_KEY, conferenceSlug);
+            setResolvedConferenceSlug(conferenceSlug);
+          }
+          setResolvedConferenceId(conferenceId);
+          setMessage("Checking the latest payment status. No failure has been assumed.");
+          setState("processing");
+          setChecking((value) => value + 1);
+        } else if (existing) {
+          const existingState = conferenceRegistrationPaymentState(existing);
+          setState(
+            existingState === "failed"
+              ? "failed"
+              : existingState === "cancelled"
+                ? "cancelled"
+                : existingState === "pending"
+                  ? "pending"
+                  : "error",
+          );
+          setMessage(
+            existingState === "pending"
+              ? "Your registration is still pending. Continue payment to request a current Cashfree session."
+              : cause instanceof Error
+                ? cause.message
+                : "Could not start checkout. Check payment status before retrying.",
+          );
+        } else {
+          setState("error");
+          setMessage(
+            `${cause instanceof Error ? cause.message : "Could not start checkout."} We could not confirm a final status, so no payment failure has been assumed.`,
+          );
+          notifyError(cause);
+        }
+      }
     } finally {
       retryLock.current = false;
       setRetrying(false);
@@ -298,8 +395,27 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
                 </Link>
               )}
             </>
-          ) : state === "pending" || state === "error" || state === "missing" ? (
+          ) : state === "pending" ? (
             <>
+              <button className="button button-primary" type="button" onClick={retryPayment} disabled={retrying}>
+                {retrying ? "Opening checkout..." : "Continue payment"} <ArrowRight size={16} />
+              </button>
+              <button className="button button-outline" type="button" onClick={() => setChecking((value) => value + 1)} disabled={retrying}>
+                Check payment status <RotateCcw size={16} />
+              </button>
+              {conferenceSlug && (
+                <Link className="button button-outline" href={`/member/conferences/${encodeURIComponent(conferenceSlug)}`}>
+                  Conference Details <ArrowRight size={16} />
+                </Link>
+              )}
+            </>
+          ) : state === "error" || state === "missing" ? (
+            <>
+              {state === "error" && (
+                <button className="button button-primary" type="button" onClick={retryPayment} disabled={retrying}>
+                  {retrying ? "Checking payment..." : "Try payment again"} <RotateCcw size={16} />
+                </button>
+              )}
               <button className="button button-primary" type="button" onClick={() => setChecking((value) => value + 1)}>
                 Check payment status <RotateCcw size={16} />
               </button>

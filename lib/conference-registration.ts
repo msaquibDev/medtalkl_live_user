@@ -3,6 +3,20 @@ import {
   type CashfreeCheckoutResult,
 } from "@cashfreepayments/cashfree-js";
 import { userApi, USER_API_BASE } from "@/lib/user-auth";
+import { deduplicateInFlightRequest } from "@/lib/in-flight-request";
+import {
+  cashfreeVerificationOutcome,
+  conferenceRegistrationPaymentState,
+  isConferenceRegistrationConfirmed,
+  mergeConferenceRegistrationState,
+} from "@/lib/conference-payment-state";
+
+export {
+  canAccessConferenceRegistration,
+  conferenceRegistrationPaymentState,
+  isConferenceRegistrationConfirmed,
+} from "@/lib/conference-payment-state";
+export type { ConferenceRegistrationPaymentState } from "@/lib/conference-payment-state";
 
 export type ConferenceRegistrationStatus =
   | "PendingPayment"
@@ -33,6 +47,7 @@ export type ConferenceRegistration = {
   paymentStatus: PaymentStatus;
   amount?: number;
   currency?: string;
+  couponCode?: string | null;
   cashfreeOrderId?: string | null;
 };
 export type RegistrationResponse = { success: boolean; message: string; data: ConferenceRegistration };
@@ -44,6 +59,8 @@ export type RegistrationListResponse = {
 };
 export type CashfreeOrder = { registrationId: string; registrationNumber: string; orderId: string; paymentSessionId: string; orderStatus: string; amount: number; currency: string; paymentGateway: string };
 export type CashfreeOrderResponse = { success: boolean; message: string; data: CashfreeOrder };
+
+const CONFERENCE_PAYMENT_REQUEST_TIMEOUT_MS = 20_000;
 
 type CashfreeVerificationPayload = {
   _id?: string;
@@ -117,19 +134,17 @@ export function conferenceIdFromRegistration(registration: ConferenceRegistratio
   return typeof registration.conferenceId === "string" ? registration.conferenceId : registration.conferenceId._id;
 }
 
-export function canAccessConferenceRegistration(registration: ConferenceRegistration) {
-  if (registration.registrationStatus !== "Confirmed") return false;
-  if (registration.conferenceType === "Paid") return registration.paymentStatus === "Success";
-  return registration.paymentStatus === "NotRequired";
-}
-
 export async function fetchMyRegistrations() {
   const registrations: ConferenceRegistration[] = [];
   let page = 1;
   let totalPages = 1;
   do {
     const query = new URLSearchParams({ page: String(page), limit: "100" });
-    const response = await userApi<RegistrationListResponse>(`/conference-registrations/my?${query}`, {}, true);
+    const response = await userApi<RegistrationListResponse>(
+      `/conference-registrations/my?${query}`,
+      { signal: AbortSignal.timeout(CONFERENCE_PAYMENT_REQUEST_TIMEOUT_MS) },
+      true,
+    );
     if (response?.success !== true || !Array.isArray(response.data)) {
       throw new Error(response?.message || "The registration list response was incomplete.");
     }
@@ -145,7 +160,7 @@ export async function fetchMyRegistrations() {
 export async function fetchMyRegistrationBySlug(slug: string) {
   const response = await userApi<MyRegistrationResponse>(
     `/conference-registrations/my/slug/${encodeURIComponent(slug)}`,
-    {},
+    { signal: AbortSignal.timeout(CONFERENCE_PAYMENT_REQUEST_TIMEOUT_MS) },
     true,
   );
   if (response?.success !== true || !response.data?._id) {
@@ -156,7 +171,10 @@ export async function fetchMyRegistrationBySlug(slug: string) {
 
 export async function findExistingRegistration(conferenceId: string) {
   const registrations = await fetchMyRegistrations();
-  const existing = registrations.find((registration) => conferenceIdFromRegistration(registration) === conferenceId);
+  const matches = registrations.filter(
+    (registration) => conferenceIdFromRegistration(registration) === conferenceId,
+  );
+  const existing = matches.find(isConferenceRegistrationConfirmed) || matches[0];
   if (!existing?.slug) return existing || null;
   return fetchRegistrationDetailsBySlug(existing.slug, existing);
 }
@@ -178,13 +196,20 @@ async function fetchRegistrationDetailsBySlug(
     throw new Error("The payment details did not match this registration.");
   }
 
-  return {
-    ...fallback,
-    ...registration,
-    registrationStatus: payment?.registrationStatus || registration.registrationStatus,
-    paymentStatus: payment?.paymentStatus || registration.paymentStatus,
-    cashfreeOrderId: payment?.cashfreeOrderId ?? registration.cashfreeOrderId ?? fallback.cashfreeOrderId,
-  } satisfies ConferenceRegistration;
+  const base = mergeConferenceRegistrationState(fallback, registration);
+  return mergeConferenceRegistrationState(
+    base,
+    {
+      registrationStatus: payment?.registrationStatus,
+      paymentStatus: payment?.paymentStatus,
+      amount: payment?.amount,
+      currency: payment?.currency,
+      cashfreeOrderId:
+        payment?.cashfreeOrderId ??
+        registration.cashfreeOrderId ??
+        fallback.cashfreeOrderId,
+    },
+  );
 }
 
 export async function validateConferenceCoupon(conferenceId: string, couponCode: string) {
@@ -194,7 +219,11 @@ export async function validateConferenceCoupon(conferenceId: string, couponCode:
     data?: { valid?: boolean };
   }>(
     `/conference-registrations/${encodeURIComponent(conferenceId)}/validate-coupon`,
-    { method: "POST", body: JSON.stringify({ couponCode }) },
+    {
+      method: "POST",
+      body: JSON.stringify({ couponCode }),
+      signal: AbortSignal.timeout(CONFERENCE_PAYMENT_REQUEST_TIMEOUT_MS),
+    },
     true,
   );
   if (response?.success !== true || response.data?.valid !== true) {
@@ -209,17 +238,32 @@ export async function registerFreeOrRestricted(conferenceId: string, couponCode?
     {
       method: "POST",
       ...(couponCode ? { body: JSON.stringify({ couponCode }) } : {}),
+      signal: AbortSignal.timeout(CONFERENCE_PAYMENT_REQUEST_TIMEOUT_MS),
     },
     true,
   );
 }
 
-export async function createCashfreeOrder(conferenceId: string) {
+const cashfreeOrderRequests = new Map<string, Promise<CashfreeOrder>>();
+
+export function createCashfreeOrder(conferenceId: string) {
+  return deduplicateInFlightRequest(
+    cashfreeOrderRequests,
+    conferenceId,
+    () => requestCashfreeOrderCreation(conferenceId),
+  );
+}
+
+async function requestCashfreeOrderCreation(conferenceId: string) {
   let response: CashfreeOrderResponse;
   try {
     response = await userApi<CashfreeOrderResponse>(
       "/payments/cashfree/create-order",
-      { method: "POST", body: JSON.stringify({ conferenceId }) },
+      {
+        method: "POST",
+        body: JSON.stringify({ conferenceId }),
+        signal: AbortSignal.timeout(CONFERENCE_PAYMENT_REQUEST_TIMEOUT_MS),
+      },
       true,
     );
   } catch (cause) {
@@ -305,7 +349,7 @@ export async function startCashfreeCheckout(order: CashfreeOrder) {
   return result;
 }
 
-export async function verifyCashfreeOrder(orderId: string): Promise<CashfreeVerificationResult> {
+export function verifyCashfreeOrder(orderId: string): Promise<CashfreeVerificationResult> {
   const pendingVerification = cashfreeVerifications.get(orderId);
   if (pendingVerification) return pendingVerification;
 
@@ -313,22 +357,24 @@ export async function verifyCashfreeOrder(orderId: string): Promise<CashfreeVeri
     orderIdSuffix: referenceSuffix(orderId),
     method: "POST",
   });
-  const request = requestCashfreeOrderVerification(orderId);
-  cashfreeVerifications.set(orderId, request);
-  try {
-    return await request;
-  } catch (cause) {
-    console.error("[Cashfree] Verification request failed.", {
-      orderIdSuffix: referenceSuffix(orderId),
-      errorType: cause instanceof Error ? cause.name : "unknown",
-    });
-    return {
-      type: "error",
-      message: cause instanceof Error ? cause.message : "Could not verify this payment.",
-    };
-  } finally {
-    if (cashfreeVerifications.get(orderId) === request) cashfreeVerifications.delete(orderId);
-  }
+  return deduplicateInFlightRequest(cashfreeVerifications, orderId, async () => {
+    try {
+      return await requestCashfreeOrderVerification(orderId);
+    } catch (cause) {
+      console.error("[Cashfree] Verification request failed.", {
+        orderIdSuffix: referenceSuffix(orderId),
+        errorType: cause instanceof Error ? cause.name : "unknown",
+      });
+      const registrationResult = verificationResultFromRegistration(
+        await findRegistrationForOrder(orderId),
+      );
+      if (registrationResult) return registrationResult;
+      return {
+        type: "error",
+        message: cause instanceof Error ? cause.message : "Could not verify this payment.",
+      };
+    }
+  });
 }
 
 const cashfreeVerifications = new Map<string, Promise<CashfreeVerificationResult>>();
@@ -347,6 +393,29 @@ async function findRegistrationForOrder(orderId: string, registrationId?: string
   }
 }
 
+function verificationResultFromRegistration(
+  registration: ConferenceRegistration | null,
+): CashfreeVerificationResult | null {
+  const state = conferenceRegistrationPaymentState(registration);
+  if (state === "confirmed") return { type: "success", registration };
+  if (state === "pending") return { type: "pending", registration };
+  if (state === "failed") {
+    return {
+      type: "failed",
+      message: "The latest registration details show that payment failed.",
+      registration,
+    };
+  }
+  if (state === "cancelled") {
+    return {
+      type: "cancelled",
+      message: "The latest registration details show that this registration was cancelled.",
+      registration,
+    };
+  }
+  return null;
+}
+
 async function requestCashfreeOrderVerification(orderId: string): Promise<CashfreeVerificationResult> {
   const response = await userApi<{
     success: boolean;
@@ -354,11 +423,19 @@ async function requestCashfreeOrderVerification(orderId: string): Promise<Cashfr
     data?: CashfreeVerificationPayload;
   }>(
     "/payments/cashfree/verify",
-    { method: "POST", body: JSON.stringify({ orderId }) },
+    {
+      method: "POST",
+      body: JSON.stringify({ orderId }),
+      signal: AbortSignal.timeout(CONFERENCE_PAYMENT_REQUEST_TIMEOUT_MS),
+    },
     true,
   );
   const data = response?.data;
   if (response?.success !== true || !data || typeof data !== "object") {
+    const registrationResult = verificationResultFromRegistration(
+      await findRegistrationForOrder(orderId),
+    );
+    if (registrationResult) return registrationResult;
     return { type: "error", message: response?.message || "Cashfree verification returned an incomplete response." };
   }
   const returnedOrderId = data.orderId || data.cashfreeOrderId;
@@ -371,17 +448,20 @@ async function requestCashfreeOrderVerification(orderId: string): Promise<Cashfr
   const payment = data.paymentStatus;
   const orderStatus = (data.orderStatus || "").toUpperCase();
   const currentRegistration = registration
-    ? {
-        ...registration,
-        registrationStatus: status || registration.registrationStatus,
-        paymentStatus: payment || registration.paymentStatus,
+    ? mergeConferenceRegistrationState(registration, {
+        registrationStatus: status,
+        paymentStatus: payment,
         cashfreeOrderId: orderId,
         amount: data.amount ?? registration.amount,
         currency: data.currency ?? registration.currency,
-      } satisfies ConferenceRegistration
+      })
     : null;
+  const outcome = cashfreeVerificationOutcome(
+    { orderStatus, registrationStatus: status, paymentStatus: payment },
+    currentRegistration,
+  );
 
-  if (status === "Confirmed" && payment === "Success") {
+  if (outcome === "confirmed") {
     console.info("[Cashfree] Verification confirmed payment.", {
       orderIdSuffix: referenceSuffix(orderId),
       registrationStatus: status,
@@ -389,21 +469,21 @@ async function requestCashfreeOrderVerification(orderId: string): Promise<Cashfr
     });
     return { type: "success", registration: currentRegistration };
   }
-  if (status === "Cancelled" || orderStatus === "CANCELLED" || orderStatus === "CANCELED") {
+  if (outcome === "cancelled") {
     return {
       type: "cancelled",
       message: response.message || "This Cashfree payment was cancelled.",
       registration: currentRegistration,
     };
   }
-  if (status === "PaymentFailed" || payment === "Failed" || ["EXPIRED", "FAILED"].includes(orderStatus)) {
+  if (outcome === "failed") {
     return {
       type: "failed",
       message: response.message || "The backend confirmed that this payment failed.",
       registration: currentRegistration,
     };
   }
-  if (status === "PendingPayment" || payment === "Pending" || orderStatus === "ACTIVE") {
+  if (outcome === "pending") {
     return { type: "pending", registration: currentRegistration };
   }
   return {
@@ -415,7 +495,7 @@ async function requestCashfreeOrderVerification(orderId: string): Promise<Cashfr
 export async function getPaymentStatus(registrationSlug: string) {
   const response = await userApi<PaymentDetailsResponse>(
     `/payments/slug/${encodeURIComponent(registrationSlug)}`,
-    {},
+    { signal: AbortSignal.timeout(CONFERENCE_PAYMENT_REQUEST_TIMEOUT_MS) },
     true,
   );
   const status = response?.data;

@@ -6513,6 +6513,17 @@ html {
   outline: 3px solid #087e7133;
   outline-offset: 2px;
 }
+.promo-paid-coupon {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid #e3ece8;
+}
+.promo-paid-coupon > p {
+  margin: 8px 0 0;
+  color: #6a7e7a;
+  font-size: 12px;
+  line-height: 1.5;
+}
 .promo-join-card .promo-join-button {
   margin-top: 8px;
 }
@@ -6522,7 +6533,8 @@ html {
   margin-top: 10px;
 }
 .promo-join-card .conference-action-success,
-.promo-join-card .conference-action-error {
+.promo-join-card .conference-action-error,
+.promo-join-card .conference-action-pending {
   margin: 12px 0 0;
   font-size: 13px;
   line-height: 1.5;
@@ -7385,7 +7397,8 @@ html {
 }
 
 .conference-action-success,
-.conference-action-error {
+.conference-action-error,
+.conference-action-pending {
   grid-column: 1 / -1;
   margin: 8px 0 0;
   padding: 10px 12px;
@@ -7400,6 +7413,11 @@ html {
 .conference-action-error {
   background: #fff0ed;
   color: #a23a2a;
+}
+
+.conference-action-pending {
+  background: #fff8e8;
+  color: #80621d;
 }
 
 .learning-card {
