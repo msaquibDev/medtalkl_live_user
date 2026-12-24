@@ -1217,14 +1217,14 @@ export function ConferenceDetail() {
                 unoptimized
               />
               <Badge
-                variant={
+                variant="ghost"
+                className={`absolute top-[11px] left-[11px] ${
                   conference.status === "Live"
-                    ? "default"
+                    ? "text-emerald-700"
                     : conference.status === "Upcoming"
-                      ? "secondary"
-                      : "outline"
-                }
-                className="absolute top-[11px] left-[11px]"
+                      ? "text-violet-700"
+                      : "text-slate-600"
+                }`}
               >
                 {conference.status === "Live" ? (
                   <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
