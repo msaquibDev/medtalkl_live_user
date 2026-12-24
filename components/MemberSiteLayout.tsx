@@ -13,11 +13,7 @@ import {
   useMemberSessionState,
   useOptionalMemberSessionState,
 } from "@/components/MemberSession";
-import {
-  saveAccessToken,
-  userApi,
-  type AuthResult,
-} from "@/lib/user-auth";
+import { saveAccessToken, userApi, type AuthResult } from "@/lib/user-auth";
 import { notifyError, notifySuccess } from "@/lib/notifications";
 
 export function MemberHeader({
@@ -34,6 +30,19 @@ export function MemberHeader({
   const [openPathname, setOpenPathname] = useState<string | null>(null);
   const pathname = usePathname();
   const open = openPathname === pathname;
+  const isActive = (section: string) => {
+    if (section === "dashboard") return pathname === "/member/dashboard";
+    if (section === "conferences") {
+      return (
+        pathname === "/member/conferences" ||
+        pathname.startsWith("/member/conferences/")
+      );
+    }
+    return (
+      pathname === `/member/${section}` ||
+      pathname.startsWith(`/member/${section}/`)
+    );
+  };
 
   function closeMenu() {
     setOpenPathname(null);
@@ -75,22 +84,43 @@ export function MemberHeader({
               aria-label="Member navigation"
               className={`member-nav ${open ? "is-open" : ""}`}
             >
-              <Link href="/member/dashboard" onClick={closeMenu}>
+              <Link
+                href="/member/dashboard"
+                onClick={closeMenu}
+                className={isActive("dashboard") ? "is-active" : undefined}
+                aria-current={isActive("dashboard") ? "page" : undefined}
+              >
                 Home
               </Link>
-              <Link href="/member/conferences?status=All" onClick={closeMenu}>
+              <Link
+                href="/member/conferences?status=All"
+                onClick={closeMenu}
+                className={isActive("conferences") ? "is-active" : undefined}
+                aria-current={isActive("conferences") ? "page" : undefined}
+              >
                 Conferences
               </Link>
-              <Link href="/member/faculty" onClick={closeMenu}>
+              <Link
+                href="/member/faculty"
+                onClick={closeMenu}
+                className={isActive("faculty") ? "is-active" : undefined}
+                aria-current={isActive("faculty") ? "page" : undefined}
+              >
                 Faculty
               </Link>
-              <Link href="/member/learning" onClick={closeMenu}>
+              <Link
+                href="/member/learning"
+                onClick={closeMenu}
+                className={isActive("learning") ? "is-active" : undefined}
+                aria-current={isActive("learning") ? "page" : undefined}
+              >
                 My Learning
               </Link>
               <Link
                 href="/member/profile"
-                className="member-chip"
+                className={`member-chip${isActive("profile") ? " is-active" : ""}`}
                 onClick={closeMenu}
+                aria-current={isActive("profile") ? "page" : undefined}
                 aria-label="My profile"
                 title="My profile"
               >
@@ -189,11 +219,7 @@ export function MemberFooter({ signedIn = false }: { signedIn?: boolean }) {
 }
 
 function SiteLayoutContent({ children }: { children: ReactNode }) {
-  const {
-    member,
-    ready: authReady,
-    setMember,
-  } = useMemberSessionState();
+  const { member, ready: authReady, setMember } = useMemberSessionState();
   const router = useRouter();
 
   async function logout() {

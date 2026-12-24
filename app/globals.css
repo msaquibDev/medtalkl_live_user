@@ -2880,15 +2880,32 @@ tbody td strong {
   font-size: 13px;
   font-weight: 650;
   height: 100%;
+  position: relative;
+}
+.member-nav > a:hover,
+.member-nav > a.is-active {
+  color: #078271 !important;
 }
 .member-nav > a:hover {
-  color: #07599f;
+  text-shadow: 0 2px 5px rgba(7, 130, 113, 0.32);
+}
+.member-nav > a.is-active:not(.member-chip)::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: #078271;
 }
 .member-nav .member-chip {
   height: auto;
   border: 0;
   border-radius: 30px;
   padding: 5px 10px 5px 5px;
+}
+.member-nav .member-chip.is-active {
+  box-shadow: 0 0 0 2px #078271;
 }
 .member-chip > span:first-child,
 .profile-shortcut > span {
