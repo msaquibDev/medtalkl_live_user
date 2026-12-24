@@ -43,6 +43,7 @@ import {
   videoEmbedUrl,
 } from "@/lib/video-urls";
 import { notifyError, notifySuccess } from "@/lib/notifications";
+import { Badge } from "@/components/ui/badge";
 
 type LoadState<T> = {
   key: string;
@@ -193,19 +194,21 @@ export function RegisteredConferencePage() {
               </p>
               {speciality && <p>{speciality}</p>}
               <div className="promo-detail-tags">
-                <span>
+                <Badge variant="outline">
                   {conference?.dynamicStatus || "Schedule unavailable"}
-                </span>
+                </Badge>
                 {conference?.conferenceType && (
-                  <span
-                    className={`price-tag ${conference.conferenceType.toLowerCase()}`}
+                  <Badge
+                    variant={
+                      conference.conferenceType === "Paid" ? "secondary" : "outline"
+                    }
                   >
                     {conference.conferenceType}
-                  </span>
+                  </Badge>
                 )}
-                <span className="registered-conference-access-tag">
+                <Badge variant="default">
                   Registration confirmed
-                </span>
+                </Badge>
               </div>
               {conference?.conferenceDetail && (
                 <div className="conference-description">

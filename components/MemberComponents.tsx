@@ -21,6 +21,7 @@ import type {
 import { getAccessToken } from "@/lib/user-auth";
 import { useMemberSessionState } from "@/components/MemberSession";
 import { MemberFrameSkeleton } from "@/components/MemberLoadingSkeletons";
+import { Badge } from "@/components/ui/badge";
 
 export function useMemberSession(requireAuth = true) {
   const router = useRouter();
@@ -139,10 +140,21 @@ export function ConferenceCard({
           sizes="(max-width: 700px) 92vw, 360px"
           unoptimized
         />
-        <span className={`conference-state ${conference.status.toLowerCase()}`}>
-          {conference.status === "Live" ? <i /> : null}
+        <Badge
+          variant={
+            conference.status === "Live"
+              ? "default"
+              : conference.status === "Upcoming"
+                ? "secondary"
+                : "outline"
+          }
+          className="absolute top-[11px] left-[11px]"
+        >
+          {conference.status === "Live" ? (
+            <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+          ) : null}
           {conference.status}
-        </span>
+        </Badge>
       </div>
       <div className="conference-card-body">
         <div className="conference-title-row">
@@ -175,8 +187,10 @@ export function ConferenceCard({
           </span>
         )}
         <div className="card-tags">
-          <span>{conference.speciality || "Conference"}</span>
-          <span>{conference.type}</span>
+          <Badge variant="outline">{conference.speciality || "Conference"}</Badge>
+          <Badge variant={conference.type === "Paid" ? "secondary" : "outline"}>
+            {conference.type}
+          </Badge>
         </div>
         <a
           className={`button conference-cta ${action === "view" ? "button-outline" : "button-primary"}`}
@@ -261,9 +275,9 @@ export function VideoCard({
       <div className="conference-card-body">
         <div className="conference-title-row">
           <h3>{video.title}</h3>
-          <span className={`price-tag ${video.type.toLowerCase()}`}>
+          <Badge variant={video.type === "Paid" ? "secondary" : "outline"}>
             {video.type}
-          </span>
+          </Badge>
         </div>
         <p className="info-line">
           <Video />
@@ -278,8 +292,10 @@ export function VideoCard({
           {faculty.institute}
         </p>
         <div className="card-tags">
-          <span>Faculty Video</span>
-          <span>{video.type}</span>
+          <Badge variant="outline">Faculty Video</Badge>
+          <Badge variant={video.type === "Paid" ? "secondary" : "outline"}>
+            {video.type}
+          </Badge>
         </div>
         <span className="button conference-cta button-primary">
           {video.type === "Paid" && !purchased

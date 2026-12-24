@@ -59,6 +59,7 @@ import {
   MemberPageSkeleton,
 } from "@/components/MemberLoadingSkeletons";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
 import { videoEmbedUrl } from "@/lib/video-urls";
 import { notifyError, notifySuccess } from "@/lib/notifications";
 
@@ -309,9 +310,9 @@ export function FacultyVideoDetail() {
           </div>
           <div className="video-detail-copy">
             <div>
-              <span className={`price-tag ${video.type.toLowerCase()}`}>
+              <Badge variant={video.type === "Paid" ? "secondary" : "outline"}>
                 {video.type}
-              </span>
+              </Badge>
               <span className="eyebrow">{video.speciality}</span>
             </div>
             <h1>{video.title}</h1>
@@ -635,10 +636,10 @@ export function PromotionalConferencePage() {
             <h2>{conference.name}</h2>
             <p>{conference.subtitle}</p>
             <div className="promo-detail-tags">
-              <span>{conference.category}</span>
-              <span className={`price-tag ${conference.type.toLowerCase()}`}>
+              <Badge variant="outline">{conference.category}</Badge>
+              <Badge variant={conference.type === "Paid" ? "secondary" : "outline"}>
                 {conference.type}
-              </span>
+              </Badge>
             </div>
             <h3>Conference schedule</h3>
             <ul className="promo-schedule">
@@ -1215,17 +1216,30 @@ export function ConferenceDetail() {
                 sizes="(max-width: 700px) 92vw, 900px"
                 unoptimized
               />
-              <span
-                className={`conference-state ${conference.status.toLowerCase()}`}
+              <Badge
+                variant={
+                  conference.status === "Live"
+                    ? "default"
+                    : conference.status === "Upcoming"
+                      ? "secondary"
+                      : "outline"
+                }
+                className="absolute top-[11px] left-[11px]"
               >
-                {conference.status === "Live" ? <i /> : null}
+                {conference.status === "Live" ? (
+                  <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+                ) : null}
                 {conference.status}
-              </span>
+              </Badge>
             </div>
             <div className="conference-detail-copy">
               <div className="card-tags">
-                <span>{conference.speciality || "Conference"}</span>
-                <span>{conference.type}</span>
+                <Badge variant="outline">
+                  {conference.speciality || "Conference"}
+                </Badge>
+                <Badge variant={conference.type === "Paid" ? "secondary" : "outline"}>
+                  {conference.type}
+                </Badge>
               </div>
               <h2>{conference.name}</h2>
               <p>
@@ -1435,7 +1449,7 @@ export function ConferenceSessionDetail() {
           </div>
           <div className="video-detail-copy">
             <div>
-              <span className="price-tag free">{session.hall}</span>
+              <Badge variant="outline">{session.hall}</Badge>
               <span className="eyebrow">
                 {session.day} | {conference.status}
               </span>

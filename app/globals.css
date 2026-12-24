@@ -743,37 +743,6 @@ tbody td strong {
   border-radius: 7px;
   font-size: 14px;
 }
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 8px;
-  border-radius: 20px;
-  font-size: 9px;
-  background: #f2f4f3;
-  color: #708078;
-}
-.status-pill i,
-.status-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.upcoming-pill,
-.active-pill {
-  background: #eaf5ef;
-  color: #398063;
-}
-.live-pill {
-  background: #fceee9;
-  color: #cc704e;
-}
-.recorded-pill,
-.redeemed-pill {
-  background: #f0eef6;
-  color: #7b6d9c;
-}
 .action-cell {
   text-align: center;
   vertical-align: middle;
@@ -2400,9 +2369,6 @@ tbody td strong {
 .event-name small {
   font-size: 11px;
 }
-.status-pill {
-  font-size: 11px;
-}
 .metric-strip > strong {
   font-size: 19px;
 }
@@ -2726,7 +2692,6 @@ tbody td strong {
 .table-scroll .muted {
   font-size: 12px;
 }
-.table-scroll .status-pill,
 .table-scroll .speciality {
   font-size: 12px;
 }
@@ -2745,10 +2710,6 @@ tbody td strong {
 .coupon-manager .table-scroll tbody td strong {
   font-size: 14px;
 }
-.coupon-manager .table-scroll .status-pill {
-  font-size: 12px;
-}
-
 /* Public and member experience */
 .member-site {
   min-height: 100vh;
@@ -2952,8 +2913,7 @@ tbody td strong {
   font-weight: 800;
   letter-spacing: 1.7px;
 }
-.hero-copy > .eyebrow i,
-.conference-state.live i {
+.hero-copy > .eyebrow i {
   width: 7px;
   height: 7px;
   display: inline-block;
@@ -3218,33 +3178,6 @@ tbody td strong {
 .conference-cover img {
   object-fit: cover;
 }
-.conference-state {
-  position: absolute;
-  top: 11px;
-  left: 11px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 9px;
-  background: #ffffffed;
-  border-radius: 30px;
-  color: #52716d;
-  font-size: 9px;
-  font-weight: 800;
-}
-.conference-state.live {
-  color: #087e6d;
-}
-.conference-state.upcoming {
-  color: #6e50a0;
-}
-.conference-state.recorded {
-  color: #516c7d;
-}
-.conference-state.past,
-.conference-state.unknown {
-  color: #516c7d;
-}
 .conference-card-body {
   padding: 15px 15px 14px;
 }
@@ -3261,19 +3194,6 @@ tbody td strong {
   font-size: 14px;
   line-height: 1.4;
   font-weight: 750;
-}
-.price-tag {
-  flex: none;
-  padding: 4px 7px;
-  border-radius: 20px;
-  background: #eef5f2;
-  color: #54746a;
-  font-size: 9px;
-  font-weight: 700;
-}
-.price-tag.paid {
-  background: #eef3f9;
-  color: #49698a;
 }
 .info-line {
   display: flex;
@@ -3311,13 +3231,6 @@ tbody td strong {
   flex-wrap: wrap;
   gap: 6px;
   margin: 13px 0;
-}
-.card-tags span {
-  padding: 5px 7px;
-  border-radius: 20px;
-  background: #f0f5f7;
-  color: #5c7882;
-  font-size: 9px;
 }
 .conference-cta {
   width: 100%;
@@ -4519,7 +4432,6 @@ body {
 .pagination button,
 .searchbox input,
 .event-name small,
-.status-pill,
 .speciality,
 .nav-count,
 .tab-count,
@@ -4533,8 +4445,6 @@ body {
 .info-line,
 .agenda-link,
 .agenda-unavailable,
-.card-tags span,
-.price-tag,
 .conference-cta,
 .learning-copy p,
 .video-duration,
@@ -4557,10 +4467,6 @@ body {
 }
 .conference-card-body {
   padding: 17px;
-}
-.card-tags span,
-.price-tag {
-  padding: 6px 9px;
 }
 .agenda-link,
 .agenda-unavailable {
@@ -4655,15 +4561,6 @@ body {
 .join-banner {
   background: #078271;
 }
-.conference-state.upcoming,
-.conference-state.recorded {
-  color: #078271;
-}
-.price-tag.paid {
-  background: #e8f5f2;
-  color: #078271;
-}
-
 small {
   font-size: 12px !important;
 }
@@ -6431,15 +6328,6 @@ html {
 .registered-conference-details .public-conference-about {
   max-width: 920px;
 }
-.registered-conference-access-tag {
-  padding: 6px 10px;
-  border: 1px solid #cce9df;
-  border-radius: 20px;
-  color: #087c6c;
-  background: #edf9f4;
-  font-size: 12px;
-  font-weight: 700;
-}
 .registered-conference-halls {
   margin-top: 42px;
 }
@@ -6476,13 +6364,6 @@ html {
   align-items: center;
   gap: 8px;
   margin: 16px 0 8px;
-}
-.promo-detail-tags > span:first-child {
-  padding: 6px 10px;
-  border-radius: 20px;
-  background: #f0f5f7;
-  color: #5c7882;
-  font-size: 12px;
 }
 .promo-schedule {
   display: grid;

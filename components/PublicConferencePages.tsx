@@ -57,6 +57,7 @@ import {
 } from "@/components/MemberLoadingSkeletons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { notifyError, notifyInfo, notifySuccess } from "@/lib/notifications";
+import { Badge } from "@/components/ui/badge";
 
 const PAGE_SIZE = 12;
 const CATEGORIES: ConferenceCategory[] = ["Live", "Upcoming", "Past"];
@@ -1010,10 +1011,12 @@ export function PublicConferenceDetail() {
               </p>
               {conference.speciality && <p>{conference.speciality}</p>}
               <div className="promo-detail-tags">
-                <span>{category || "Schedule unavailable"}</span>
-                <span className={`price-tag ${conference.type.toLowerCase()}`}>
+                <Badge variant="outline">
+                  {category || "Schedule unavailable"}
+                </Badge>
+                <Badge variant={conference.type === "Paid" ? "secondary" : "outline"}>
                   {conference.type}
-                </span>
+                </Badge>
               </div>
               {conference.details && (
                 <div className="conference-description">
