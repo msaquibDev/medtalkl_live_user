@@ -23,6 +23,15 @@ import { useMemberSessionState } from "@/components/MemberSession";
 import { MemberFrameSkeleton } from "@/components/MemberLoadingSkeletons";
 import { Badge } from "@/components/ui/badge";
 
+export type ConferenceRegistrationCardState =
+  | "registered"
+  | "open"
+  | "pending"
+  | "failed"
+  | "unavailable"
+  | "checking"
+  | "unknown";
+
 export function useMemberSession(requireAuth = true) {
   const router = useRouter();
   const { member, ready, setMember } = useMemberSessionState();
@@ -85,7 +94,8 @@ export function MemberPageFrame({
   active?: string;
 }) {
   const { member, ready } = useMemberGuard();
-  if (!ready || !member) return <MemberFrameSkeleton />;
+  if (!ready || !member)
+    return <MemberFrameSkeleton cards={active !== "profile"} />;
 
   return (
     <main className="member-page">
@@ -111,13 +121,15 @@ export function ConferenceCard({
   action = "register",
   purchased = false,
   href,
+  registrationState,
 }: {
   conference: ConferenceCardItem;
   action?: "register" | "dashboard" | "view";
   purchased?: boolean;
   href?: string;
+  registrationState?: ConferenceRegistrationCardState;
 }) {
-  const buttonText =
+  const defaultButtonText =
     action === "view"
       ? conference.status === "Recorded"
         ? "View recording"
@@ -129,6 +141,17 @@ export function ConferenceCard({
             ? "Join now"
             : "View details"
         : "Register";
+  const buttonText = registrationState
+    ? {
+        registered: "Open conference access",
+        open: "Register now",
+        pending: "Continue payment",
+        failed: "Retry payment",
+        unavailable: "View details",
+        checking: "View details",
+        unknown: "View details",
+      }[registrationState]
+    : defaultButtonText;
 
   return (
     <article className="conference-card">
@@ -191,18 +214,49 @@ export function ConferenceCard({
           <Badge variant={conference.type === "Paid" ? "secondary" : "outline"}>
             {conference.type}
           </Badge>
+          {registrationState && (
+            <Badge
+              variant={
+                registrationState === "registered"
+                  ? "default"
+                  : registrationState === "failed" || registrationState === "unavailable"
+                    ? "destructive"
+                    : registrationState === "pending"
+                      ? "secondary"
+                      : "outline"
+              }
+            >
+              {registrationState === "registered"
+                ? "Registered"
+                : registrationState === "open"
+                  ? "Registration open"
+                  : registrationState === "pending"
+                    ? "Payment pending"
+                    : registrationState === "failed"
+                      ? "Payment failed"
+                      : registrationState === "unavailable"
+                        ? "Registration unavailable"
+                        : registrationState === "checking"
+                          ? "Checking registration"
+                          : "Status unavailable"}
+            </Badge>
+          )}
         </div>
         <a
-          className={`button conference-cta ${action === "view" ? "button-outline" : "button-primary"}`}
+          className={`button conference-cta ${registrationState === "unavailable" || registrationState === "unknown" || (action === "view" && registrationState !== "registered") ? "button-outline" : "button-primary"}`}
           href={
             href ||
-            (action === "register"
-              ? "/register"
-              : action === "dashboard" &&
-                  conference.type === "Paid" &&
-                  !purchased
-                ? `/member/checkout/conference/${conference.apiId || conference.id}`
-                : `/member/conferences/${encodeURIComponent(conference.slug || conference.apiId || String(conference.id))}`)
+            (registrationState === "registered"
+              ? `/member/learning/conferences/${encodeURIComponent(conference.slug || conference.apiId || String(conference.id))}`
+              : registrationState
+                ? `/conferences/${encodeURIComponent(conference.slug || conference.apiId || String(conference.id))}`
+                : action === "register"
+                  ? "/register"
+                  : action === "dashboard" &&
+                      conference.type === "Paid" &&
+                      !purchased
+                    ? `/member/checkout/conference/${conference.apiId || conference.id}`
+                    : `/conferences/${encodeURIComponent(conference.slug || conference.apiId || String(conference.id))}`)
           }
         >
           {buttonText}

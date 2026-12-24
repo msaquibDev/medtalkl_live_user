@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   cashfreeVerificationOutcome,
   canAccessConferenceRegistration,
+  conferenceListingRegistrationState,
   conferenceRegistrationPaymentState,
   isConferenceRegistrationConfirmed,
   mergeConferenceRegistrationState,
@@ -43,6 +44,27 @@ test("a confirmed Paid coupon registration needs no payment and is accessible", 
   assert.equal(isConferenceRegistrationConfirmed(current), true);
   assert.equal(conferenceRegistrationPaymentState(current), "confirmed");
   assert.equal(canAccessConferenceRegistration(current), true);
+  assert.equal(conferenceListingRegistrationState(current, false), "registered");
+});
+
+test("conference listing distinguishes open, pending, failed, and unavailable registrations", () => {
+  assert.equal(conferenceListingRegistrationState(null, true), "open");
+  assert.equal(conferenceListingRegistrationState(null, false), "unavailable");
+  assert.equal(conferenceListingRegistrationState(registration(), true), "pending");
+  assert.equal(
+    conferenceListingRegistrationState(
+      registration({ registrationStatus: "PaymentFailed", paymentStatus: "Failed" }),
+      true,
+    ),
+    "failed",
+  );
+  assert.equal(
+    conferenceListingRegistrationState(
+      registration({ registrationStatus: "Cancelled", paymentStatus: "Pending" }),
+      true,
+    ),
+    "unavailable",
+  );
 });
 
 test("pending becomes confirmed after authoritative success", () => {

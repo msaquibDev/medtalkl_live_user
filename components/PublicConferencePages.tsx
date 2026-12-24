@@ -29,6 +29,8 @@ import {
   ConferenceCard,
   PublicMemberPageFrame,
   SectionHeading,
+  useMemberSession,
+  type ConferenceRegistrationCardState,
 } from "@/components/MemberComponents";
 import {
   fetchPublicConference,
@@ -41,11 +43,12 @@ import {
   type ConferenceCategory,
 } from "@/lib/conference-time";
 import { currentUser, getAccessToken, memberFromUser } from "@/lib/user-auth";
-import { useMemberSession } from "@/components/MemberComponents";
 import {
-  createCashfreeOrder,
-  conferenceRegistrationPaymentState,
   conferenceIdFromRegistration,
+  conferenceListingRegistrationState,
+  conferenceRegistrationPaymentState,
+  createCashfreeOrder,
+  fetchMyRegistrations,
   findExistingRegistration,
   isConferenceRegistrationConfirmed,
   registerFreeOrRestricted,
@@ -117,10 +120,94 @@ function useConferenceClock(records: PublicConference[]) {
   return now;
 }
 
+type ConferenceRegistrationLookup = {
+  registrations: ConferenceRegistration[];
+  loading: boolean;
+  error: string;
+  authenticated: boolean;
+};
+
+function useConferenceRegistrationLookup(
+  supplied?: ConferenceRegistrationLookup,
+): ConferenceRegistrationLookup {
+  const { member, ready } = useMemberSession(false);
+  const key = member?.id || member?.email || "";
+  const [result, setResult] = useState<{
+    key: string;
+    registrations: ConferenceRegistration[];
+    loading: boolean;
+    error: string;
+  }>({ key: "", registrations: [], loading: true, error: "" });
+
+  useEffect(() => {
+    if (supplied || !ready) return;
+    if (!member || !getAccessToken()) return;
+    let active = true;
+    fetchMyRegistrations()
+      .then((registrations) => {
+        if (active) setResult({ key, registrations, loading: false, error: "" });
+      })
+      .catch((cause: unknown) => {
+        if (!active) return;
+        setResult({
+          key,
+          registrations: [],
+          loading: false,
+          error:
+            cause instanceof Error
+              ? cause.message
+              : "Could not load your conference registration status.",
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, [key, member, ready, supplied]);
+
+  if (supplied) return supplied;
+  if (ready && !member) {
+    return { registrations: [], loading: false, error: "", authenticated: false };
+  }
+  if (ready && member && !getAccessToken()) {
+    return {
+      registrations: [],
+      loading: false,
+      error: "Sign in again to check your conference registration status.",
+      authenticated: true,
+    };
+  }
+  if (!ready || (member && result.key !== key)) {
+    return { registrations: [], loading: true, error: "", authenticated: Boolean(member) };
+  }
+  return result.key === key
+    ? { ...result, authenticated: Boolean(member) }
+    : { registrations: [], loading: false, error: "", authenticated: Boolean(member) };
+}
+
+function conferenceRegistrationCardState(
+  record: PublicConference,
+  lookup: ConferenceRegistrationLookup,
+): ConferenceRegistrationCardState {
+  if (lookup.loading) return "checking";
+  if (lookup.error) return "unknown";
+
+  const matches = lookup.registrations.filter(
+    (item) => conferenceIdFromRegistration(item) === record._id,
+  );
+  const registration =
+    matches.find(isConferenceRegistrationConfirmed) || matches[0];
+  return conferenceListingRegistrationState(
+    registration,
+    record.status === "Active",
+  );
+}
+
 export function ConferenceHighlights({
   variant = "home",
+  registrationLookup: suppliedRegistrationLookup,
 }: {
   variant?: "home" | "dashboard";
+  registrationLookup?: ConferenceRegistrationLookup;
 }) {
   const [result, setResult] = useState<{
     records: PublicConference[];
@@ -128,6 +215,9 @@ export function ConferenceHighlights({
     error: string;
   }>({ records: [], loading: true, error: "" });
   const now = useConferenceClock(result.records);
+  const registrationLookup = useConferenceRegistrationLookup(
+    suppliedRegistrationLookup,
+  );
 
   useEffect(() => {
     let active = true;
@@ -218,6 +308,11 @@ export function ConferenceHighlights({
                     key={record._id}
                     conference={card}
                     action="view"
+                    registrationState={
+                      registrationLookup.authenticated
+                        ? conferenceRegistrationCardState(record, registrationLookup)
+                        : undefined
+                    }
                   />
                 ))}
               </div>
@@ -255,6 +350,7 @@ export function PublicConferenceListing() {
   const loading = result.pending || result.query !== query;
   const error = result.query === query ? result.error : "";
   const now = useConferenceClock(records);
+  const registrationLookup = useConferenceRegistrationLookup();
 
   useEffect(() => {
     let active = true;
@@ -382,6 +478,11 @@ export function PublicConferenceListing() {
                 key={record._id}
                 conference={card}
                 action="view"
+                registrationState={
+                  registrationLookup.authenticated
+                    ? conferenceRegistrationCardState(record, registrationLookup)
+                    : undefined
+                }
               />
             ))}
           </div>
@@ -1287,13 +1388,13 @@ export function PublicConferenceDetail() {
                   </div>
                   <Link
                     className="button button-primary promo-join-button"
-                    href="/member/learning"
+                    href={`/member/learning/conferences/${encodeURIComponent(slug)}`}
                   >
-                    View in My Learning <ArrowRight size={19} />
+                    Open conference access <ArrowRight size={19} />
                   </Link>
                   <span className="promo-join-note">
-                    Your conference access is available in your learning
-                    library.
+                    You can return to this conference page or open its halls
+                    from My Learning.
                   </span>
                 </>
               ) : (

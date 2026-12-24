@@ -141,9 +141,10 @@ function useConfirmedConferenceRegistrations(member: Member | null) {
   const [result, setResult] = useState<{
     key: string;
     registrations: ConferenceRegistration[];
+    allRegistrations: ConferenceRegistration[];
     loading: boolean;
     error: string;
-  }>({ key: "", registrations: [], loading: true, error: "" });
+  }>({ key: "", registrations: [], allRegistrations: [], loading: true, error: "" });
   const key = member?.id || member?.email || "";
 
   useEffect(() => {
@@ -199,6 +200,7 @@ function useConfirmedConferenceRegistrations(member: Member | null) {
           setResult({
             key,
             registrations: enriched.filter(canAccessConferenceRegistration),
+            allRegistrations: enriched,
             loading: false,
             error: "",
           });
@@ -209,6 +211,7 @@ function useConfirmedConferenceRegistrations(member: Member | null) {
           setResult({
             key,
             registrations: [],
+            allRegistrations: [],
             loading: false,
             error:
               cause instanceof Error
@@ -224,6 +227,7 @@ function useConfirmedConferenceRegistrations(member: Member | null) {
 
   return {
     registrations: result.key === key ? result.registrations : [],
+    allRegistrations: result.key === key ? result.allRegistrations : [],
     loading: !member || result.key !== key || result.loading,
     error: result.key === key ? result.error : "",
   };
@@ -1016,7 +1020,15 @@ export function MemberDashboard() {
           </Link>
         ))}
       </div>
-      <ConferenceHighlights variant="dashboard" />
+      <ConferenceHighlights
+        variant="dashboard"
+        registrationLookup={{
+          registrations: registeredConferences.allRegistrations,
+          loading: registeredConferences.loading,
+          error: registeredConferences.error,
+          authenticated: true,
+        }}
+      />
       <section className="member-section">
         <SectionHeading
           kicker="LEARN FROM EXPERTS"
@@ -1052,7 +1064,7 @@ export function MemberDashboard() {
               <ConferenceCard
                 key={registration._id}
                 conference={conferenceCardFromRegistration(registration)}
-                action="view"
+                registrationState="registered"
                 href={registeredConferenceHref(registration)}
               />
             ))}
@@ -1765,7 +1777,10 @@ export function LearningPage() {
       active="learning"
     >
       {loading ? (
-        <ConferenceGridSkeleton />
+        <section className="member-section">
+          <SectionHeading title="Registered conferences" />
+          <ConferenceGridSkeleton />
+        </section>
       ) : (
         <>
           {error && (
@@ -1781,7 +1796,7 @@ export function LearningPage() {
                   <ConferenceCard
                     key={registration._id}
                     conference={conferenceCardFromRegistration(registration)}
-                    action="view"
+                    registrationState="registered"
                     href={registeredConferenceHref(registration)}
                   />
                 ))}

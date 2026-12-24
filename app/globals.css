@@ -2712,10 +2712,18 @@ tbody td strong {
 }
 /* Public and member experience */
 .member-site {
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
   background: #fff;
   color: #172d35;
   font-family: Arial, Helvetica, sans-serif;
+}
+.member-site > main {
+  flex: 1 0 auto;
+}
+.member-site > .site-footer {
+  margin-top: auto;
 }
 .site-header {
   height: 78px;
@@ -2866,7 +2874,7 @@ tbody td strong {
   padding: 5px 10px 5px 5px;
 }
 .member-nav .member-chip.is-active {
-  box-shadow: 0 0 0 2px #078271;
+  box-shadow: none;
 }
 .member-chip > span:first-child,
 .profile-shortcut > span {
@@ -7515,6 +7523,37 @@ html {
   display: flex;
   flex-direction: column;
   gap: 13px;
+}
+
+.conference-card-skeleton .skeleton-cover {
+  width: 100%;
+  height: 190px;
+  flex: 0 0 190px;
+  border-radius: 0;
+}
+
+.member-frame-skeleton {
+  width: 100%;
+}
+
+.member-frame-skeleton .conference-grid {
+  width: 100%;
+}
+
+.conference-detail-card:has(.conference-detail-cover),
+.conference-detail-card:has(.conference-detail-copy) {
+  width: 100%;
+}
+
+.conference-detail-card .conference-detail-cover {
+  width: 100%;
+}
+
+@media (max-width: 560px) {
+  .conference-card-skeleton .skeleton-cover {
+    height: 180px;
+    flex-basis: 180px;
+  }
 }
 
 .skeleton-line {

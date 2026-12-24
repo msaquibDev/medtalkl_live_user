@@ -15,6 +15,13 @@ export type ConferenceRegistrationPaymentState =
   | "failed"
   | "cancelled";
 
+export type ConferenceListingRegistrationState =
+  | "registered"
+  | "open"
+  | "pending"
+  | "failed"
+  | "unavailable";
+
 export type CashfreeVerificationOutcome =
   | "confirmed"
   | "pending"
@@ -57,6 +64,18 @@ export function conferenceRegistrationPaymentState(
     return "pending";
   }
   return "unregistered";
+}
+
+export function conferenceListingRegistrationState(
+  registration: ConferencePaymentRegistration | null | undefined,
+  registrationOpen: boolean,
+): ConferenceListingRegistrationState {
+  if (!registration) return registrationOpen ? "open" : "unavailable";
+  const state = conferenceRegistrationPaymentState(registration);
+  if (state === "confirmed") return "registered";
+  if (state === "pending") return "pending";
+  if (state === "failed") return "failed";
+  return "unavailable";
 }
 
 export function cashfreeVerificationOutcome(

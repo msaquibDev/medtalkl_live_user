@@ -105,7 +105,7 @@ export function MemberPageSkeleton({ cards = true }: { cards?: boolean }) {
   );
 }
 
-export function MemberFrameSkeleton() {
+export function MemberFrameSkeleton({ cards = true }: { cards?: boolean }) {
   return (
     <main className="member-page member-frame-skeleton" role="status" aria-label="Loading page">
       <div className="member-welcome">
@@ -115,7 +115,7 @@ export function MemberFrameSkeleton() {
           <Skeleton className="skeleton-line skeleton-line-long" />
         </div>
       </div>
-      <Skeleton className="member-content-skeleton" />
+      {cards ? <ConferenceGridSkeleton /> : <ProfileFormSkeleton />}
     </main>
   );
 }

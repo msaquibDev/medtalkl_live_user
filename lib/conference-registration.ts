@@ -13,10 +13,14 @@ import {
 
 export {
   canAccessConferenceRegistration,
+  conferenceListingRegistrationState,
   conferenceRegistrationPaymentState,
   isConferenceRegistrationConfirmed,
 } from "@/lib/conference-payment-state";
-export type { ConferenceRegistrationPaymentState } from "@/lib/conference-payment-state";
+export type {
+  ConferenceListingRegistrationState,
+  ConferenceRegistrationPaymentState,
+} from "@/lib/conference-payment-state";
 
 export type ConferenceRegistrationStatus =
   | "PendingPayment"

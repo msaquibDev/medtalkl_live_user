@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -80,11 +80,21 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
   const [retrying, setRetrying] = useState(false);
   const retryLock = useRef(false);
   const confirmedRegistrationRef = useRef(false);
+  const successRedirectedOrderRef = useRef("");
 
   const queryOrderId = search.get("order_id") || search.get("orderId") || "";
   const queryRegistrationId = search.get("registrationId") || "";
   const queryConferenceId = search.get("conferenceId") || "";
   const queryConferenceSlug = search.get("conferenceSlug") || "";
+
+  const openConfirmedConference = useCallback(
+    (conferenceSlug: string | null, orderId: string) => {
+      if (!conferenceSlug || successRedirectedOrderRef.current === orderId) return;
+      successRedirectedOrderRef.current = orderId;
+      router.replace(`/conferences/${encodeURIComponent(conferenceSlug)}`);
+    },
+    [router],
+  );
 
   useEffect(() => {
     if (!ready || !member) return;
@@ -115,6 +125,7 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
       if (confirmedRegistrationRef.current && verified.type !== "success") {
         setState("success");
         setMessage("Your payment is confirmed and your registration is complete.");
+        openConfirmedConference(relatedSlug(null, queryConferenceSlug), orderId);
         return;
       }
 
@@ -133,9 +144,7 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
         clearStoredCashfreeOrder(orderId);
         window.dispatchEvent(new Event("medtalk:learning-updated"));
         setState("success");
-        if (page !== "success" && page !== "return") {
-          router.replace(resultHref("success", orderId, resolvedRegistrationId, conferenceId, conferenceSlug));
-        }
+        openConfirmedConference(conferenceSlug, orderId);
         return;
       }
 
@@ -192,6 +201,7 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
   }, [
     checking,
     member,
+    openConfirmedConference,
     page,
     queryConferenceId,
     queryConferenceSlug,
@@ -232,6 +242,13 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
           window.dispatchEvent(new Event("medtalk:learning-updated"));
           setState("success");
           setMessage("Your payment is confirmed and your registration is complete.");
+          openConfirmedConference(
+            relatedSlug(
+              currentStatus.registration,
+              queryConferenceSlug || resolvedConferenceSlug,
+            ),
+            currentOrderId,
+          );
           return;
         }
         if (currentStatus.type === "error") {
@@ -270,6 +287,10 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
         const orderId = sessionStorage.getItem(ORDER_KEY);
         if (orderId) clearStoredCashfreeOrder(orderId);
         window.dispatchEvent(new Event("medtalk:learning-updated"));
+        openConfirmedConference(
+          relatedSlug(existing, queryConferenceSlug || resolvedConferenceSlug),
+          orderId || existing?._id || "confirmed-registration",
+        );
       } else {
         const orderId =
           (orderCreated && sessionStorage.getItem(ORDER_KEY)) ||
@@ -359,7 +380,7 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
         <p>
           {message ||
             (state === "success"
-              ? "Your registration is confirmed and the conference is available in My Learning."
+              ? "Your registration is confirmed. Opening the conference details."
               : state === "failed"
                 ? "Your registration has not been confirmed. You can retry payment using the existing registration."
                 : state === "cancelled"
@@ -375,14 +396,14 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
         <div className="payment-result-actions">
           {state === "success" ? (
             <>
-              <Link className="button button-primary" href="/member/learning">
-                My Learning <ArrowRight size={16} />
-              </Link>
               {conferenceSlug && (
-                <Link className="button button-outline" href={`/member/conferences/${encodeURIComponent(conferenceSlug)}`}>
-                  Conference Details <ArrowRight size={16} />
+                <Link className="button button-primary" href={`/conferences/${encodeURIComponent(conferenceSlug)}`}>
+                  Open conference <ArrowRight size={16} />
                 </Link>
               )}
+              <Link className="button button-outline" href="/member/learning">
+                My Learning <ArrowRight size={16} />
+              </Link>
             </>
           ) : state === "failed" || state === "cancelled" ? (
             <>
@@ -390,7 +411,7 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
                 {retrying ? "Starting checkout..." : "Retry Payment"} <RotateCcw size={16} />
               </button>
               {conferenceSlug && (
-                <Link className="button button-outline" href={`/member/conferences/${encodeURIComponent(conferenceSlug)}`}>
+                <Link className="button button-outline" href={`/conferences/${encodeURIComponent(conferenceSlug)}`}>
                   Conference Details <ArrowRight size={16} />
                 </Link>
               )}
@@ -404,7 +425,7 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
                 Check payment status <RotateCcw size={16} />
               </button>
               {conferenceSlug && (
-                <Link className="button button-outline" href={`/member/conferences/${encodeURIComponent(conferenceSlug)}`}>
+                <Link className="button button-outline" href={`/conferences/${encodeURIComponent(conferenceSlug)}`}>
                   Conference Details <ArrowRight size={16} />
                 </Link>
               )}
@@ -420,7 +441,7 @@ export function PaymentResultPage({ page }: { page: ResultPage }) {
                 Check payment status <RotateCcw size={16} />
               </button>
               {conferenceSlug && (
-                <Link className="button button-outline" href={`/member/conferences/${encodeURIComponent(conferenceSlug)}`}>
+                <Link className="button button-outline" href={`/conferences/${encodeURIComponent(conferenceSlug)}`}>
                   Conference Details <ArrowRight size={16} />
                 </Link>
               )}

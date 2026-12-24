@@ -29,6 +29,7 @@ import {
   fetchRegisteredConferenceDetails,
   type RegisteredConferenceDetails,
 } from "@/lib/conference-content";
+import { isConferenceRegistrationConfirmed } from "@/lib/conference-registration";
 import { formatDateTime } from "@/lib/date-time";
 import {
   fetchMyConferenceHallQuestions,
@@ -104,11 +105,7 @@ function useRegisteredDetails(conferenceSlug: string) {
 }
 
 function hasConfirmedAccess(details: RegisteredConferenceDetails) {
-  if (details.registration.registrationStatus !== "Confirmed") return false;
-  if (details.registration.conferenceType === "Paid") {
-    return details.registration.paymentStatus === "Success";
-  }
-  return details.registration.paymentStatus === "NotRequired";
+  return isConferenceRegistrationConfirmed(details.registration);
 }
 
 function conferenceName(details: RegisteredConferenceDetails | null) {
